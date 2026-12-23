@@ -75,6 +75,9 @@ jobs:
       - name: Install project dependencies
         run: npm install --legacy-peer-deps
 
+      - name: TypeScript validation
+        run: npm run lint
+
       - name: Build web game bundle (Vite -> dist/)
         run: npm run build
 
