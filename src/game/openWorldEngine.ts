@@ -688,9 +688,9 @@ export class OpenWorldCityEngine {
     this.renderer.setSize(width, height);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.16;
     this.renderer.shadowMap.enabled = save.settings.graphicsQuality !== 'lite';
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     container.innerHTML = '';
     container.appendChild(this.renderer.domElement);
@@ -703,7 +703,7 @@ export class OpenWorldCityEngine {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2('#BAE6FD', 0.0022);
 
-    this.camera = new THREE.PerspectiveCamera(64, width / height, 0.2, 920);
+    this.camera = new THREE.PerspectiveCamera(64, width / height, 0.2, 1400);
     this.camera.position.set(0, 7, 82);
 
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
@@ -760,7 +760,8 @@ export class OpenWorldCityEngine {
     this.sunLight = new THREE.DirectionalLight('#FFF7ED', 2.25);
     this.sunLight.position.set(115, 150, 60);
     this.sunLight.castShadow = save.settings.graphicsQuality !== 'lite';
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.mapSize.set(save.settings.graphicsQuality === 'ultra' ? 2048 : 1024, save.settings.graphicsQuality === 'ultra' ? 2048 : 1024);
+    this.sunLight.shadow.radius = save.settings.graphicsQuality === 'ultra' ? 4 : 2;
     this.sunLight.shadow.camera.near = 10;
     this.sunLight.shadow.camera.far = 420;
     this.sunLight.shadow.camera.left = -165;
@@ -906,22 +907,27 @@ export class OpenWorldCityEngine {
 
   public applyGraphicsSettings(settings: GameSettings) {
     const q = settings.graphicsQuality;
-    const maxDpr = q === 'ultra' ? 2 : q === 'hd' ? 1.5 : 1;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-    this.renderer.shadowMap.enabled = q !== 'lite';
-    this.sunLight.castShadow = q !== 'lite';
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+    const qualityCap = q === 'ultra' ? (isTouchDevice ? 1.35 : 1.85) : q === 'hd' ? (isTouchDevice ? 1.2 : 1.5) : 0.9;
+    const softwareCap = this.isSoftwareGl ? 0.85 : qualityCap;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityCap, softwareCap));
+    this.renderer.shadowMap.enabled = q !== 'lite' && !this.isSoftwareGl;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.sunLight.castShadow = q !== 'lite' && !this.isSoftwareGl;
+    this.sunLight.shadow.mapSize.set(q === 'ultra' && !isTouchDevice ? 2048 : 1024, q === 'ultra' && !isTouchDevice ? 2048 : 1024);
+    this.sunLight.shadow.radius = q === 'ultra' ? 4 : 2;
     if (q === 'ultra') {
-      this.renderer.toneMappingExposure = settings.enableBloom ? 1.32 : 1.22;
-      this.scene.environmentIntensity = 1.05;
-      this.sunLight.intensity = 2.65;
+      this.renderer.toneMappingExposure = settings.enableBloom ? 1.28 : 1.2;
+      this.scene.environmentIntensity = 0.98;
+      this.sunLight.intensity = 2.55;
     } else if (q === 'hd') {
-      this.renderer.toneMappingExposure = 1.12;
-      this.scene.environmentIntensity = 0.72;
-      this.sunLight.intensity = 2.25;
+      this.renderer.toneMappingExposure = 1.16;
+      this.scene.environmentIntensity = 0.82;
+      this.sunLight.intensity = 2.35;
     } else {
-      this.renderer.toneMappingExposure = 1.0;
-      this.scene.environmentIntensity = 0.48;
-      this.sunLight.intensity = 1.85;
+      this.renderer.toneMappingExposure = 1.02;
+      this.scene.environmentIntensity = 0.52;
+      this.sunLight.intensity = 1.9;
     }
     const width = Math.max(320, this.container.clientWidth);
     const height = Math.max(240, this.container.clientHeight);
@@ -2491,7 +2497,7 @@ export class OpenWorldCityEngine {
     ];
 
     // Base lush island landmass (WIDER 1160 x 1160 City Map!)
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1160, 1160), grassMat);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), grassMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(50, -0.05, 0);
     ground.receiveShadow = true;
@@ -2965,6 +2971,104 @@ export class OpenWorldCityEngine {
       this.driftingClouds.push(cloud);
     }
 
+
+    // 7b. SPIDERME METROPLEX — new large modern district, built natively in Three.js.
+    // No Blender scene is required: roads, sidewalks, towers and public spaces are generated at runtime.
+    const metroRoadMat = new THREE.MeshStandardMaterial({ color: '#202B3A', roughness: 0.9 });
+    const metroWalkMat = new THREE.MeshStandardMaterial({ color: '#A8B4C2', roughness: 0.88 });
+    const metroParkMat = new THREE.MeshStandardMaterial({ color: '#237A52', roughness: 0.95 });
+    const metroGlass = [
+      new THREE.MeshStandardMaterial({ color: '#243B53', roughness: 0.24, metalness: 0.48, emissive: '#0B2438', emissiveIntensity: 0.12 }),
+      new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.3, metalness: 0.38, emissive: '#123044', emissiveIntensity: 0.1 }),
+      new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.34, metalness: 0.3, emissive: '#172554', emissiveIntensity: 0.1 }),
+    ];
+    const metroRoad = new THREE.Mesh(new THREE.PlaneGeometry(360, 20), metroRoadMat);
+    metroRoad.rotation.x = -Math.PI / 2;
+    metroRoad.position.set(555, 0.065, 190);
+    metroRoad.receiveShadow = true;
+    this.scene.add(metroRoad);
+    [500, 590, 680, 770].forEach((rx) => {
+      const avenue = new THREE.Mesh(new THREE.PlaneGeometry(18, 560), metroRoadMat);
+      avenue.rotation.x = -Math.PI / 2;
+      avenue.position.set(rx, 0.07, -35);
+      avenue.receiveShadow = true;
+      this.scene.add(avenue);
+    });
+    [-260, -145, -30, 85, 200].forEach((rz) => {
+      const boulevard = new THREE.Mesh(new THREE.PlaneGeometry(360, 16), metroRoadMat);
+      boulevard.rotation.x = -Math.PI / 2;
+      boulevard.position.set(635, 0.075, rz);
+      boulevard.receiveShadow = true;
+      this.scene.add(boulevard);
+    });
+    // Wide pedestrian promenades alongside the main boulevards.
+    [178, 202].forEach((rz) => {
+      const promenade = new THREE.Mesh(new THREE.PlaneGeometry(360, 4), metroWalkMat);
+      promenade.rotation.x = -Math.PI / 2;
+      promenade.position.set(635, 0.09, rz);
+      this.scene.add(promenade);
+    });
+    // Distinct skyline silhouettes: stepped towers, glass offices and residential blocks.
+    const metroTowers: Array<[number, number, number, number, number]> = [
+      [535, -220, 30, 118, 30], [610, -220, 34, 154, 34], [700, -220, 28, 102, 28],
+      [535, -105, 26, 76, 26], [615, -105, 30, 92, 30], [700, -105, 34, 132, 34],
+      [535, 25, 34, 142, 30], [615, 25, 26, 84, 26], [700, 25, 38, 168, 34],
+      [535, 145, 30, 96, 28], [615, 145, 36, 126, 32], [700, 145, 28, 82, 26],
+      [770, -220, 26, 74, 26], [770, -105, 30, 108, 28], [770, 25, 26, 68, 26],
+      [770, 145, 32, 112, 30],
+    ];
+    metroTowers.forEach(([bx, bz, bw, bh, bd], index) => {
+      this.addBuilding(bx, bz, bw, bh, bd, metroGlass[index % metroGlass.length], '#111827', index % 3 === 0);
+      // Rooftop mechanical penthouse gives the skyline a less blocky silhouette.
+      if (bh > 100) {
+        const crown = new THREE.Mesh(
+          new THREE.BoxGeometry(bw * 0.62, 5, bd * 0.62),
+          new THREE.MeshStandardMaterial({ color: '#CBD5E1', metalness: 0.58, roughness: 0.32 })
+        );
+        crown.position.set(bx, bh + 2.5, bz);
+        crown.castShadow = true;
+        this.scene.add(crown);
+      }
+    });
+    // Central civic park with paths, trees and a lit landmark sculpture.
+    const metroPark = new THREE.Mesh(new THREE.BoxGeometry(68, 0.28, 58), metroParkMat);
+    metroPark.position.set(635, 0.08, -165);
+    metroPark.receiveShadow = true;
+    this.scene.add(metroPark);
+    const parkPathMat = new THREE.MeshStandardMaterial({ color: '#D6D3D1', roughness: 0.92 });
+    [[635, -165, 5, 54], [635, -165, 64, 5]].forEach(([x, z, w, d]) => {
+      const path = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), parkPathMat);
+      path.position.set(x, 0.28, z);
+      this.scene.add(path);
+    });
+    for (let tree = 0; tree < 16; tree += 1) {
+      const tx = 607 + (tree % 4) * 18;
+      const tz = -187 + Math.floor(tree / 4) * 15;
+      const palm = buildPalmTreeMesh();
+      palm.scale.setScalar(0.72);
+      palm.position.set(tx, 0.2, tz);
+      this.scene.add(palm);
+    }
+    const metroMonument = new THREE.Mesh(
+      new THREE.TorusKnotGeometry(3.2, 0.65, 72, 10),
+      new THREE.MeshStandardMaterial({ color: '#38BDF8', metalness: 0.78, roughness: 0.2, emissive: '#0369A1', emissiveIntensity: 0.55 })
+    );
+    metroMonument.position.set(635, 6, -165);
+    metroMonument.rotation.x = Math.PI / 2;
+    this.scene.add(metroMonument);
+    // New bridge connection from the harbor into the Metroplex.
+    const metroBridge = new THREE.Mesh(new THREE.BoxGeometry(92, 1.2, 18), metroRoadMat);
+    metroBridge.position.set(500, 1.2, 190);
+    metroBridge.receiveShadow = true;
+    metroBridge.castShadow = true;
+    this.scene.add(metroBridge);
+    const bridgeRailMat = new THREE.MeshStandardMaterial({ color: '#94A3B8', metalness: 0.72, roughness: 0.3 });
+    [-9, 9].forEach((offset) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(92, 1.5, 0.35), bridgeRailMat);
+      rail.position.set(500, 2.25, 190 + offset);
+      this.scene.add(rail);
+    });
+    // New driveable-city scale and skyline are reachable without changing the original mission locations.
     // 8. STUNT JUMP RAMPS
     const rampSpots: Array<[number, number, number, number, number]> = [
       [0, 18, 4.2, 5.5, 3.2],
@@ -3092,6 +3196,14 @@ export class OpenWorldCityEngine {
       [-124, 21, -158, 21],
       [78, -8, 118, -8],
       [-52, 8, -90, 8],
+      [62, 42, 118, 42],
+      [126, 18, 126, 86],
+      [154, -42, 204, -42],
+      [-148, -58, -148, 42],
+      [-184, 12, -132, 12],
+      [82, -108, 142, -108],
+      [210, 72, 210, 132],
+      [-204, 86, -154, 86],
     ];
     routes.forEach(([ax, az, bx, bz], i) => {
       const rig = buildPedestrianMesh(shirts[i % shirts.length], pants[i % pants.length]);
@@ -3205,6 +3317,10 @@ export class OpenWorldCityEngine {
       { axis: 'z', lanePos: -59.2, min: -195, max: 160, start: 50, speed: 15, dir: -1 },
       { axis: 'z', lanePos: 121.2, min: -195, max: 185, start: -80, speed: 16, dir: 1 },
       { axis: 'z', lanePos: 114.8, min: -195, max: 185, start: 90, speed: 15, dir: -1 },
+      { axis: 'x', lanePos: 181.8, min: 105, max: 260, start: 125, speed: 14, dir: 1 },
+      { axis: 'x', lanePos: 188.2, min: 105, max: 260, start: 225, speed: 12, dir: -1 },
+      { axis: 'z', lanePos: -142.8, min: -220, max: 80, start: -180, speed: 16, dir: 1 },
+      { axis: 'z', lanePos: -149.2, min: -220, max: 80, start: -90, speed: 13, dir: -1 },
     ];
     trafficDefs.forEach((def, idx) => {
       const rig = buildSportsCarMesh(carColors[idx % carColors.length]);
@@ -3844,13 +3960,27 @@ export class OpenWorldCityEngine {
           nj.x = next.x;
           nj.z = next.z;
           animateCharacterRig(nj.rig, 'NarutoRun', this.animTime + nj.patrolPhase, dt);
+        } else if (distPlayer > 1.9) {
+          // Tactical close-range AI: circle the hero instead of standing still.
+          const orbitSign = Math.sin(nj.patrolPhase) >= 0 ? 1 : -1;
+          const orbitX = Math.cos(nj.yaw) * orbitSign;
+          const orbitZ = -Math.sin(nj.yaw) * orbitSign;
+          const strafe = this.resolveBuildingCollision(
+            nj.x + orbitX * (nj.isCommander ? 3.6 : 2.6) * dt,
+            nj.z + orbitZ * (nj.isCommander ? 3.6 : 2.6) * dt,
+            0.7
+          );
+          nj.x = strafe.x;
+          nj.z = strafe.z;
+          nj.patrolPhase += dt * 0.9;
+          animateCharacterRig(nj.rig, 'MeleePunch1', this.animTime + nj.patrolPhase, dt);
         } else {
           animateCharacterRig(nj.rig, 'MeleePunch1', this.animTime + nj.patrolPhase, dt);
         }
 
         nj.attackTimer -= dt;
         if (nj.attackTimer <= 0 && distPlayer < 22) {
-          nj.attackTimer = nj.isCommander ? 1.85 : 2.6;
+          nj.attackTimer = nj.isCommander ? 1.65 : 2.25;
           if (distPlayer <= 3.6) {
             this.playerHp = Math.max(0, this.playerHp - (nj.isCommander ? 18 : 12));
             this.combatRedFlash = Math.max(this.combatRedFlash, 0.72);
@@ -3899,9 +4029,13 @@ export class OpenWorldCityEngine {
       nj.rig.root.rotation.y = nj.yaw;
     }
 
-    // 3. AI Traffic Driver Cars
+    // 3. AI Traffic Driver Cars with gentle yielding when the hero is nearby.
     for (const tc of this.trafficCars) {
-      tc.pos += tc.dir * tc.speed * dt;
+      const carX = tc.axis === 'x' ? tc.pos : tc.lanePos;
+      const carZ = tc.axis === 'z' ? tc.pos : tc.lanePos;
+      const playerNearRoad = Math.hypot(this.px - carX, this.pz - carZ) < 8.5;
+      const cruiseSpeed = playerNearRoad ? tc.speed * 0.48 : tc.speed;
+      tc.pos += tc.dir * cruiseSpeed * dt;
       if (tc.pos > tc.max) tc.pos = tc.min;
       if (tc.pos < tc.min) tc.pos = tc.max;
       if (tc.axis === 'x') tc.rig.group.position.set(tc.pos, 0, tc.lanePos);

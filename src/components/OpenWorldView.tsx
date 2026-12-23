@@ -100,6 +100,7 @@ export function OpenWorldView({
   const [heroOpen, setHeroOpen] = useState(false);
   const [teleportOpen, setTeleportOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [engineReady, setEngineReady] = useState(false);
 
   const [hud, setHud] = useState<OpenWorldHudSnapshot>({
     vehicle: 'foot',
@@ -172,7 +173,10 @@ export function OpenWorldView({
     const el = containerRef.current;
     if (!el) return;
     const engine = new OpenWorldCityEngine(el, save, localPlayerId, {
-      onHudUpdate: (snap) => setHud(snap),
+      onHudUpdate: (snap) => {
+        setHud(snap);
+        setEngineReady(true);
+      },
       onCoinEarned: (c, xp) => onCoinRef.current(c, xp),
       onBroadcastState: (st) => onStateRef.current(st),
       onBroadcastEmote: (em, dance) => onEmoteRef.current(em, dance),
@@ -286,6 +290,13 @@ export function OpenWorldView({
   return (
     <div className="relative h-full w-full overflow-hidden bg-sky-900 select-none">
       <div ref={containerRef} className="h-full w-full touch-none" />
+      {!engineReady && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[#071426]/95 text-center">
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-sky-300/25 border-t-amber-300" />
+          <div className="font-display text-lg font-black tracking-wider text-white">MEMBANGUN KOTA SPIDERME</div>
+          <p className="max-w-xs px-5 text-xs text-sky-100/75">Menyiapkan karakter, kendaraan, dunia 3D, dan misi...</p>
+        </div>
+      )}
 
       {/* SMOOTH RED COMBAT FLASH VIGNETTE (Zero Strobe) */}
       <div
