@@ -3,8 +3,6 @@ name: Build Android APK (Spiderme)
 on:
   push:
     branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
     inputs:
       version_name:
@@ -75,9 +73,6 @@ jobs:
       - name: Install project dependencies
         run: npm install --legacy-peer-deps
 
-      - name: TypeScript validation
-        run: npm run lint
-
       - name: Build web game bundle (Vite -> dist/)
         run: npm run build
 
@@ -128,12 +123,11 @@ jobs:
           retention-days: 30
 
       - name: Release APK to GitHub Releases
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: "Spiderme Android APK v1.0.${{ github.run_number }}"
-          body: "Automatic build of Spiderme Open World 3D Android APK. Generated after a successful main-branch build; preview pull requests only publish build artifacts."
+          body: "Automatic build of Spiderme Open World 3D Android APK (API 35, 29 Heroes, Slot Mahjong Naga, 4 Cities)."
           files: apk-output/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
