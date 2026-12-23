@@ -2758,7 +2758,94 @@ export class OpenWorldCityEngine {
     this.addBuilding(228, 95, 22, 12, 32, new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.6 }), '#475569');
     this.addBuilding(226, 152, 11, 34, 11, new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.5 }), '#0284C7', true);
 
-    // 7. PERBUKITAN HIJAU, SAWAH, WIND-SWAYING 3D GRASS & SIGN "KOTA 3D"
+    // 7. PELABUHAN TIMUR & DISTRIK BARU — an explorable extension beyond the airport.
+    // The boulevard links the existing airport road to a compact waterfront district.
+    const harborRoadMat = new THREE.MeshStandardMaterial({ color: '#293548', roughness: 0.88 });
+    const harborSidewalkMat = new THREE.MeshStandardMaterial({ color: '#94A3B8', roughness: 0.9 });
+    const harborRoad = new THREE.Mesh(new THREE.PlaneGeometry(300, 18), harborRoadMat);
+    harborRoad.rotation.x = -Math.PI / 2;
+    harborRoad.position.set(350, 0.055, 190);
+    harborRoad.receiveShadow = true;
+    this.scene.add(harborRoad);
+    [310, 390, 470].forEach((rx) => {
+      const avenue = new THREE.Mesh(new THREE.PlaneGeometry(14, 180), harborRoadMat);
+      avenue.rotation.x = -Math.PI / 2;
+      avenue.position.set(rx, 0.06, 245);
+      avenue.receiveShadow = true;
+      this.scene.add(avenue);
+    });
+    [181, 199].forEach((rz) => {
+      const walk = new THREE.Mesh(new THREE.PlaneGeometry(300, 3.2), harborSidewalkMat);
+      walk.rotation.x = -Math.PI / 2;
+      walk.position.set(350, 0.08, rz);
+      this.scene.add(walk);
+    });
+
+    // Waterfront basin, quay and cargo yards.
+    const harborWater = new THREE.Mesh(new THREE.PlaneGeometry(88, 72, 24, 20), this.oceanMat!);
+    harborWater.rotation.x = -Math.PI / 2;
+    harborWater.position.set(478, -0.22, 282);
+    this.scene.add(harborWater);
+    const quay = new THREE.Mesh(new THREE.BoxGeometry(104, 1.1, 12), harborSidewalkMat);
+    quay.position.set(456, 0.12, 240);
+    quay.receiveShadow = true;
+    this.scene.add(quay);
+    const warehouseMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.78 });
+    this.addBuilding(282, 236, 34, 15, 28, warehouseMat, '#F97316', true);
+    this.addBuilding(350, 236, 38, 18, 30, new THREE.MeshStandardMaterial({ color: '#0F766E', roughness: 0.62 }), '#134E4A', true);
+    this.addBuilding(350, 145, 30, 24, 26, new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.55 }), '#CBD5E1');
+    this.addBuilding(420, 145, 28, 20, 24, new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.58 }), '#F59E0B');
+    this.addBuilding(420, 218, 30, 13, 24, new THREE.MeshStandardMaterial({ color: '#78716C', roughness: 0.7 }), '#D97706');
+
+    // Colorful shipping containers in neat, readable stacks.
+    const containerMats = ['#DC2626', '#2563EB', '#EAB308', '#0F766E'];
+    for (let row = 0; row < 3; row += 1) {
+      for (let col = 0; col < 4; col += 1) {
+        const h = 5.2 + ((row + col) % 2) * 0.2;
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(10, h, 4.8),
+          new THREE.MeshStandardMaterial({ color: containerMats[(row + col) % containerMats.length], roughness: 0.72, metalness: 0.12 })
+        );
+        box.position.set(386 + col * 11, h * 0.5 + (row === 2 ? 5.3 : 0), 258 + row * 6);
+        box.castShadow = true;
+        box.receiveShadow = true;
+        this.scene.add(box);
+      }
+    }
+
+    // Two simple cargo gantry cranes frame the harbor without expensive lights or geometry.
+    for (const cx of [438, 492]) {
+      const steel = new THREE.MeshStandardMaterial({ color: '#F59E0B', roughness: 0.48, metalness: 0.35 });
+      const legGeo = new THREE.BoxGeometry(1.8, 25, 1.8);
+      const leftLeg = new THREE.Mesh(legGeo, steel);
+      const rightLeg = new THREE.Mesh(legGeo, steel);
+      leftLeg.position.set(cx - 10, 12.5, 250);
+      rightLeg.position.set(cx + 10, 12.5, 250);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(24, 2, 2), steel);
+      beam.position.set(cx, 25, 250);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 28), steel);
+      arm.position.set(cx, 25, 263);
+      const hook = new THREE.Mesh(new THREE.BoxGeometry(0.5, 9, 0.5), new THREE.MeshStandardMaterial({ color: '#E2E8F0' }));
+      hook.position.set(cx, 19.5, 263);
+      [leftLeg, rightLeg, beam, arm, hook].forEach((part) => {
+        part.castShadow = true;
+        this.scene.add(part);
+      });
+    }
+
+    // A lit-up port sign and palm-lined promenade make the new district easy to recognize.
+    const harborSignTex = createBillboardTex('PELABUHAN TIMUR', 'KOTA BARU • KAWASAN LOGISTIK', '#0C4A6E', '#FDE68A');
+    this.textures.push(harborSignTex);
+    this.addLandmarkSign(350, 18, 178, harborSignTex, Math.PI);
+    for (let i = 0; i < 8; i += 1) {
+      const palm = buildPalmTreeMesh();
+      palm.position.set(270 + i * 28, 0, 166);
+      palm.scale.setScalar(0.9 + (i % 3) * 0.12);
+      this.scene.add(palm);
+    }
+
+    // 8. PERBUKITAN HIJAU, SAWAH, WIND-SWAYING 3D GRASS & SIGN "KOTA 3D"
+
     const hill1 = new THREE.Mesh(new THREE.ConeGeometry(68, 46, 8), new THREE.MeshStandardMaterial({ color: '#15803D', roughness: 0.9 }));
     hill1.position.set(275, 16, -185);
     const hill2 = new THREE.Mesh(new THREE.ConeGeometry(58, 38, 8), new THREE.MeshStandardMaterial({ color: '#166534', roughness: 0.9 }));
@@ -3186,6 +3273,7 @@ export class OpenWorldCityEngine {
     if (x < -92) return 'Pantai Santa Maria';
     if (x >= -100 && x <= -64 && (Math.abs(z) < 8 || Math.abs(z + 65) < 8)) return 'Jembatan Kota';
     if (z < -205 && Math.abs(x) < 70) return 'Taman Kota Utara';
+    if (x > 300 && z > 180) return 'Pelabuhan Timur';
     if (x > 130 && z > 20) return 'Bandara Kota 3D';
     if (x > 215) return 'Distrik Timur Raya';
     if (x > 65 && z <= -12) return 'Bukit & Sawah Hijau';
