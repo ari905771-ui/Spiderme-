@@ -3,7 +3,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoadingScreen } from './components/LoadingScreen';
 import { OpenWorldView } from './components/OpenWorldView';
 import { SettingsModal } from './components/SettingsModal';
-import { auth, signInWithGooglePopup, signOutFirebase } from './firebase';
+import { auth } from './firebase';
 import { audioEngine } from './game/audio';
 import { enterLandscapeFullscreen, isMobileOrTouchDevice } from './game/orientation';
 import {
@@ -26,41 +26,10 @@ export function App() {
   const [save, setSave] = useState<PlayerSaveData>(() => loadLocalSave());
   const [networkMode, setNetworkMode] = useState<NetworkMode>(() => (navigator.onLine ? 'online' : 'offline'));
   const [authUser, setAuthUser] = useState<AuthSessionUser | null>(null);
-  const [authBusy, setAuthBusy] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [mpPlayerId] = useState(() => `p_${Math.random().toString(36).slice(2, 9)}`);
   const autoFullscreenTriedRef = useRef(false);
-
-  const startGame = useCallback(() => setLoading(false), []);
-
-  const handleGoogleLogin = useCallback(async () => {
-    setAuthBusy(true);
-    setAuthError(null);
-    try {
-      await signInWithGooglePopup();
-    } catch (error) {
-      const code = (error as { code?: string })?.code;
-      setAuthError(code === 'auth/unauthorized-domain'
-        ? 'Domain game belum diizinkan di Firebase Authentication.'
-        : error instanceof Error ? error.message : 'Login Google gagal. Coba lagi.');
-    } finally {
-      setAuthBusy(false);
-    }
-  }, []);
-
-  const handleGoogleLogout = useCallback(async () => {
-    setAuthBusy(true);
-    setAuthError(null);
-    try {
-      await signOutFirebase();
-    } catch (error) {
-      setAuthError(error instanceof Error ? error.message : 'Gagal keluar dari akun.');
-    } finally {
-      setAuthBusy(false);
-    }
-  }, []);
 
   // WebSocket Open World (/ws/world)
   const worldWsRef = useRef<WebSocket | null>(null);
@@ -210,10 +179,6 @@ export function App() {
   // Silent Firebase cloud save sync for returning Google sessions (never blocks gameplay!)
   useEffect(() => {
     const unsub = auth.onAuthStateChanged(async (fbUser) => {
-      if (!fbUser) {
-        setAuthUser(null);
-        return;
-      }
       if (fbUser) {
         setAuthUser({
           uid: fbUser.uid,
@@ -297,14 +262,7 @@ export function App() {
       <div className="flex h-full w-full items-center justify-center overflow-hidden bg-[#04070E]">
         <div className="game-frame-16x9 text-slate-100">
           {loading ? (
-            <LoadingScreen
-            onReady={startGame}
-            user={authUser}
-            authBusy={authBusy}
-            authError={authError}
-            onLogin={handleGoogleLogin}
-            onLogout={handleGoogleLogout}
-          />
+            <LoadingScreen onReady={() => setLoading(false)} />
           ) : (
             <OpenWorldView
               save={save}
