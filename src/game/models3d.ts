@@ -1129,12 +1129,12 @@ function buildSpiderHeroParts(
   return { head, leftArm, rightArm, leftLeg, rightLeg };
 }
 
-function tuneCharacterSurface(root: THREE.Object3D): void {
+function tuneCharacterSurface(root: THREE.Object3D, isGhost = false): void {
   root.traverse((object) => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh) return;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    mesh.castShadow = !isGhost;
+    mesh.receiveShadow = !isGhost;
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     materials.forEach((material) => {
       const standard = material as THREE.MeshStandardMaterial;
@@ -1209,7 +1209,7 @@ export function buildCharacterRig(
   const isGhost = Boolean(options?.isGhost);
   if (characterId === 'fictor') {
     const f = buildFictorParts(bodyPivot, skin.primaryHex, skin.secondaryHex, skin.accentHex, isGhost);
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
     return {
       root,
@@ -1230,7 +1230,7 @@ export function buildCharacterRig(
 
   if (characterId === 'spider') {
     const sp = buildSpiderHeroParts(bodyPivot, skin.primaryHex, skin.secondaryHex, skin.accentHex, isGhost);
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
     return {
       root,
@@ -1250,7 +1250,7 @@ export function buildCharacterRig(
 
   if (characterId === 'venom') {
     const vn = buildVenomParts(bodyPivot, skin.primaryHex, skin.secondaryHex, skin.accentHex, isGhost);
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
     return {
       root,
@@ -1271,54 +1271,54 @@ export function buildCharacterRig(
   // Bespoke 3-12 part composite Marvel-inspired Parody Heroes!
   if (characterId === 'roblox') {
     const ca = buildCtenAmartaParts(bodyPivot, skin.primaryHex, skin.secondaryHex, skin.accentHex, isGhost);
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
 
     return { root, bodyPivot, ...ca, hoverboardMount, shieldMesh, mixer: null, clips: new Map(), activeClipName: '' };
   }
   if (characterId === 'runner') {
     const hu = buildHulekParts(bodyPivot, skin.primaryHex, skin.secondaryHex, skin.accentHex, isGhost);
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
 
     return { root, bodyPivot, ...hu, hoverboardMount, shieldMesh, mixer: null, clips: new Map(), activeClipName: '' };
   }
   if (characterId === 'robot') {
     const ir = buildIronionParts(bodyPivot, skin.primaryHex, skin.secondaryHex, skin.accentHex, isGhost);
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
 
     return { root, bodyPivot, ...ir, hoverboardMount, shieldMesh, mixer: null, clips: new Map(), activeClipName: '' };
   }
   if (characterId === 'anime') {
     const th = buildThoorParts(bodyPivot, skin.primaryHex, skin.secondaryHex, skin.accentHex, isGhost);
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
 
     return { root, bodyPivot, ...th, hoverboardMount, shieldMesh, mixer: null, clips: new Map(), activeClipName: '' };
   }
   if (characterId === 'ninja') {
     const bp = buildBlakPanterParts(bodyPivot, skin.primaryHex, skin.secondaryHex, skin.accentHex, isGhost);
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
 
     return { root, bodyPivot, ...bp, hoverboardMount, shieldMesh, mixer: null, clips: new Map(), activeClipName: '' };
   }
   if (characterId === 'dokter') {
     const ds = buildDokterStrenParts(bodyPivot, skin.primaryHex, skin.secondaryHex, skin.accentHex, isGhost);
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
-    tuneCharacterSurface(bodyPivot);
+    tuneCharacterSurface(bodyPivot, isGhost);
 
 
     return { root, bodyPivot, ...ds, hoverboardMount, shieldMesh, mixer: null, clips: new Map(), activeClipName: '' };
@@ -1331,9 +1331,9 @@ export function buildCharacterRig(
     skin.accentHex,
     isGhost
   );
-  tuneCharacterSurface(bodyPivot);
+  tuneCharacterSurface(bodyPivot, isGhost);
 
-  tuneCharacterSurface(bodyPivot);
+  tuneCharacterSurface(bodyPivot, isGhost);
 
 
   return { root, bodyPivot, ...ch, hoverboardMount, shieldMesh, mixer: null, clips: new Map(), activeClipName: '' };
