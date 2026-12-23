@@ -1,23 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { SkipForward, Sparkles, Volume2 } from 'lucide-react';
+import { LogIn, LogOut, Play, Sparkles, UserRound, Volume2 } from 'lucide-react';
+import type { AuthSessionUser } from '../game/types';
 import { audioEngine } from '../game/audio';
 import { animateCharacterRig, buildCharacterRig } from '../game/models3d';
 import { enterLandscapeFullscreen, isMobileOrTouchDevice } from '../game/orientation';
 
 interface LoadingScreenProps {
   onReady: () => void;
+  user: AuthSessionUser | null;
+  authBusy: boolean;
+  authError: string | null;
+  onLogin: () => void;
+  onLogout: () => void;
 }
 
-const LOADING_DURATION_MS = 12000;
+const LOADING_DURATION_MS = 7000;
 
-export function LoadingScreen({ onReady }: LoadingScreenProps) {
+export function LoadingScreen({ onReady, user, authBusy, authError, onLogin, onLogout }: LoadingScreenProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState(0);
-  const [secondsLeft, setSecondsLeft] = useState(12);
+  const [secondsLeft, setSecondsLeft] = useState(7);
   const [phaseLabel, setPhaseLabel] = useState('Memuat Kota 3D Spiderme...');
   const [audioHint, setAudioHint] = useState(false);
+  const [ready, setReady] = useState(false);
   const doneCalledRef = useRef(false);
 
   useEffect(() => {
@@ -181,11 +188,9 @@ export function LoadingScreen({ onReady }: LoadingScreenProps) {
       const rem = Math.max(0, Math.ceil((LOADING_DURATION_MS - elapsedMs) / 1000));
       setProgress(pct);
       setSecondsLeft(rem);
-      if (pct >= 100 && !doneCalledRef.current) {
-        doneCalledRef.current = true;
+      if (pct >= 100) {
+        setReady(true);
         window.clearInterval(interval);
-        audioEngine.stopMusic();
-        onReady();
       }
     }, 100);
     return () => {
@@ -258,33 +263,54 @@ export function LoadingScreen({ onReady }: LoadingScreenProps) {
           </button>
           <button
             type="button"
-            onClick={finishNow}
-            className="flex items-center gap-1 rounded-xl border border-white/25 bg-amber-400 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-lg active:scale-95 sm:px-3 sm:text-xs"
+            disabled={authBusy}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (user) onLogout(); else onLogin();
+            }}
+            className="flex items-center gap-1 rounded-xl border border-white/25 bg-slate-900/85 px-2.5 py-1.5 text-[11px] font-black text-white shadow-lg disabled:opacity-60 sm:px-3 sm:text-xs"
           >
-            <SkipForward className="h-3.5 w-3.5 shrink-0" />
-            <span>Lewati</span>
+            {user ? <LogOut className="h-3.5 w-3.5" /> : <LogIn className="h-3.5 w-3.5" />}
+            <span>{authBusy ? 'Tunggu...' : user ? 'Keluar' : 'Login Google'}</span>
           </button>
         </div>
       </div>
 
-      {/* Bottom Transform Caption & 12-Second Progress Bar */}
-      <div className="hud-safe-bottom pointer-events-none relative z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/75 to-transparent pt-5">
+      {/* Loading completes into a title screen; gameplay starts only after Play is pressed. */}
+      <div className="hud-safe-bottom pointer-events-auto relative z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/75 to-transparent pt-5">
         <div className="mx-auto max-w-xl px-2">
-          <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-            <span className="flex min-w-0 items-center gap-1.5 truncate font-bold text-amber-200">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-              <span className="truncate">{phaseLabel}</span>
-            </span>
-            <span className="font-mono-num shrink-0 font-black text-sky-400">
-              {progress}% · {secondsLeft}d
-            </span>
-          </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-900 ring-1 ring-white/20">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-sky-400 via-amber-400 to-red-500 transition-all duration-100"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
+          {ready ? (
+            <div className="rounded-2xl border border-sky-300/35 bg-slate-950/85 p-3 text-center shadow-2xl backdrop-blur-md sm:p-4">
+              <div className="mb-2 flex items-center justify-center gap-2 text-xs font-bold text-sky-200">
+                <UserRound className="h-4 w-4" />
+                <span>{user ? `Masuk sebagai ${user.username}` : 'Mode Tamu · Progres tersimpan di perangkat'}</span>
+              </div>
+              <h2 className="font-display text-xl font-black tracking-wide text-white sm:text-2xl">KOTA SUDAH SIAP!</h2>
+              <p className="mb-3 mt-1 text-[11px] text-slate-300 sm:text-xs">Pilih karakter, jelajahi kota, ayunkan jaring, dan selesaikan misi.</p>
+              <button
+                type="button"
+                onClick={finishNow}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber-200/70 bg-gradient-to-r from-amber-300 to-orange-400 px-5 py-3 text-sm font-black text-slate-950 shadow-[0_0_30px_rgba(251,191,36,0.28)] transition-transform active:scale-[0.98]"
+              >
+                <Play className="h-5 w-5 fill-current" /> PLAY SEKARANG
+              </button>
+              {authError && <p role="alert" className="mt-2 text-[11px] font-semibold text-rose-300">{authError}</p>}
+            </div>
+          ) : (
+            <>
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                <span className="flex min-w-0 items-center gap-1.5 truncate font-bold text-amber-200">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                  <span className="truncate">{phaseLabel}</span>
+                </span>
+                <span className="font-mono-num shrink-0 font-black text-sky-400">{progress}% · {secondsLeft}d</span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-900 ring-1 ring-white/20">
+                <div className="h-full rounded-full bg-gradient-to-r from-sky-400 via-amber-400 to-red-500 transition-all duration-100" style={{ width: `${progress}%` }} />
+              </div>
+              {authError && <p role="alert" className="mt-2 text-center text-[11px] font-semibold text-rose-300">{authError}</p>}
+            </>
+          )}
         </div>
       </div>
     </div>
