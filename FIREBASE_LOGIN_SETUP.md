@@ -21,3 +21,6 @@ Workflow `.github/workflows/build-android-apk.yml`:
 - membangun dan mengunggah artifact APK saat Pull Request untuk pemeriksaan;
 - hanya membuat GitHub Release saat build berjalan dari push ke `main`/`master` atau saat workflow dijalankan manual;
 - tidak menerbitkan APK dari Pull Request yang belum digabungkan.
+
+## Pemeriksaan sebelum rilis
+Jalankan `npm run lint` dan `npm run build` sebelum menggabungkan perubahan. Pull Request juga menjalankan pemeriksaan TypeScript dan build APK melalui GitHub Actions.
