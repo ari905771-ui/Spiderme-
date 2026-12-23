@@ -1,0 +1,348 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Owner-only cloud profile for NEON RONIN storing identity, VIP tier, level/XP, rank points, high score, and Elite Pass state.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching document ID."
+        },
+        "ninjaName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 28,
+          "description": "Player ninja codename."
+        },
+        "frameId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Selected Ninja avatar frame ID."
+        },
+        "vipLevel": {
+          "type": "integer",
+          "description": "VIP tier (0-3)."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Coin balance."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Account XP."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Account Level (1-999)."
+        },
+        "rankPoints": {
+          "type": "integer",
+          "description": "Ranked RP score."
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "Highest verified endless runner score."
+        },
+        "bestDistance": {
+          "type": "integer",
+          "description": "Longest distance run in meters."
+        },
+        "totalRuns": {
+          "type": "integer",
+          "description": "Total completed runs."
+        },
+        "selectedCharacterId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Equipped character ID (char_01_ajax .. char_80_setsu)."
+        },
+        "selectedSkinId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Equipped skin ID bound to selectedCharacterId."
+        },
+        "elitePassLevel": {
+          "type": "integer",
+          "description": "Current Elite Pass level (1-80)."
+        },
+        "hasElitePass": {
+          "type": "boolean",
+          "description": "Whether Elite Track is unlocked for current season."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of cloud sync."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ninjaName",
+        "frameId",
+        "vipLevel",
+        "coins",
+        "xp",
+        "level",
+        "rankPoints",
+        "highScore",
+        "bestDistance",
+        "totalRuns",
+        "selectedCharacterId",
+        "selectedSkinId",
+        "elitePassLevel",
+        "hasElitePass",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public ranked & high-score leaderboard entry for NEON RONIN.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "ninjaName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 28,
+          "description": "Player display codename."
+        },
+        "frameId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Equipped avatar frame ID."
+        },
+        "characterId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Character used on best run."
+        },
+        "rankPoints": {
+          "type": "integer",
+          "description": "Ranked RP."
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "Best verified score."
+        },
+        "bestDistance": {
+          "type": "integer",
+          "description": "Best verified distance in meters."
+        },
+        "vipLevel": {
+          "type": "integer",
+          "description": "Player VIP level (0-3)."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Public visibility flag for leaderboard listing."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ninjaName",
+        "frameId",
+        "characterId",
+        "rankPoints",
+        "highScore",
+        "bestDistance",
+        "vipLevel",
+        "isPublic",
+        "updatedAt"
+      ]
+    },
+    "GlobalChatMessage": {
+      "title": "GlobalChatMessage",
+      "description": "Public message posted in NEON RONIN Global Chat.",
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "string",
+          "enum": ["global"],
+          "description": "Chat channel identifier."
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Sender UID matching request.auth.uid."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 28,
+          "description": "Sender ninja display name."
+        },
+        "frameId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Sender equipped frame ID."
+        },
+        "vipLevel": {
+          "type": "integer",
+          "description": "Sender VIP tier (0-3)."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Chat message text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["channel", "authorUid", "authorName", "frameId", "vipLevel", "text", "createdAt"]
+    },
+    "GameLiveConfig": {
+      "title": "GameLiveConfig",
+      "description": "Admin-managed live configuration for active event multipliers and season settings.",
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "string",
+          "enum": ["live"],
+          "description": "Document scope identifier."
+        },
+        "eventTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "description": "Active event title."
+        },
+        "coinMultiplier": {
+          "type": "number",
+          "description": "Global coin multiplier (1-5)."
+        },
+        "xpMultiplier": {
+          "type": "number",
+          "description": "Global XP multiplier (1-5)."
+        },
+        "activeSeason": {
+          "type": "integer",
+          "description": "Active Elite Pass season number (1-5)."
+        },
+        "maintenanceBanner": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Optional live banner message."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["scope", "eventTitle", "coinMultiplier", "xpMultiplier", "activeSeason", "maintenanceBanner", "updatedAt"]
+    },
+    "AntiCheatLog": {
+      "title": "AntiCheatLog",
+      "description": "Anti-cheat telemetry log reviewed in Admin Panel.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "description": "UID of player submitting run telemetry."
+        },
+        "ninjaName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 28,
+          "description": "Player name at run time."
+        },
+        "riskScore": {
+          "type": "integer",
+          "description": "Computed risk score (0-100)."
+        },
+        "reportedScore": {
+          "type": "integer",
+          "description": "Submitted run score."
+        },
+        "reportedDistance": {
+          "type": "integer",
+          "description": "Submitted run distance."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Summary of anti-cheat rule check."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["flagged", "cleared", "banned"],
+          "description": "Moderation status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": ["authorUid", "ninjaName", "riskScore", "reportedScore", "reportedDistance", "reason", "status", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized admin role document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Admin UID."
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": ["uid", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Owner-only cloud save profile."
+    },
+    "/leaderboard/{playerId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public ranked & high-score leaderboard."
+    },
+    "/globalChat/{messageId}": {
+      "schema": { "$ref": "#/entities/GlobalChatMessage" },
+      "description": "Public global chat messages."
+    },
+    "/gameConfig/{configId}": {
+      "schema": { "$ref": "#/entities/GameLiveConfig" },
+      "description": "Live game configuration managed by admins."
+    },
+    "/antiCheatLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AntiCheatLog" },
+      "description": "Anti-cheat telemetry logs readable only by admins."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role directory."
+    }
+  }
+}

@@ -1,0 +1,289 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'ari905771@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPlayerProfile(data, playerId) {
+      return data.keys().hasAll([
+          'ownerUid', 'ninjaName', 'frameId', 'vipLevel', 'coins',
+          'xp', 'level', 'rankPoints', 'highScore', 'bestDistance',
+          'totalRuns', 'selectedCharacterId', 'selectedSkinId',
+          'elitePassLevel', 'hasElitePass', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'ninjaName', 'frameId', 'vipLevel', 'coins',
+          'xp', 'level', 'rankPoints', 'highScore', 'bestDistance',
+          'totalRuns', 'selectedCharacterId', 'selectedSkinId',
+          'elitePassLevel', 'hasElitePass', 'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && data.ownerUid == playerId
+        && data.ninjaName is string && data.ninjaName.size() >= 2 && data.ninjaName.size() <= 28
+        && data.frameId is string && data.frameId.size() >= 2 && data.frameId.size() <= 32 && data.frameId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.vipLevel is int && data.vipLevel >= 0 && data.vipLevel <= 3
+        && data.coins is int && data.coins >= 0 && data.coins <= 9999999
+        && data.xp is int && data.xp >= 0 && data.xp <= 99999999
+        && data.level is int && data.level >= 1 && data.level <= 999
+        && data.rankPoints is int && data.rankPoints >= 0 && data.rankPoints <= 999999
+        && data.highScore is int && data.highScore >= 0 && data.highScore <= 99999999
+        && data.bestDistance is int && data.bestDistance >= 0 && data.bestDistance <= 9999999
+        && data.totalRuns is int && data.totalRuns >= 0 && data.totalRuns <= 999999
+        && data.selectedCharacterId is string && data.selectedCharacterId.size() >= 2 && data.selectedCharacterId.size() <= 48 && data.selectedCharacterId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.selectedSkinId is string && data.selectedSkinId.size() >= 2 && data.selectedSkinId.size() <= 64 && data.selectedSkinId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.elitePassLevel is int && data.elitePassLevel >= 1 && data.elitePassLevel <= 80
+        && data.hasElitePass is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, playerId) {
+      return data.keys().hasAll([
+          'ownerUid', 'ninjaName', 'frameId', 'characterId',
+          'rankPoints', 'highScore', 'bestDistance', 'vipLevel',
+          'isPublic', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'ninjaName', 'frameId', 'characterId',
+          'rankPoints', 'highScore', 'bestDistance', 'vipLevel',
+          'isPublic', 'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid == playerId
+        && data.ninjaName is string && data.ninjaName.size() >= 2 && data.ninjaName.size() <= 28
+        && data.frameId is string && data.frameId.size() >= 2 && data.frameId.size() <= 32 && data.frameId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.characterId is string && data.characterId.size() >= 2 && data.characterId.size() <= 48 && data.characterId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.rankPoints is int && data.rankPoints >= 0 && data.rankPoints <= 999999
+        && data.highScore is int && data.highScore >= 0 && data.highScore <= 99999999
+        && data.bestDistance is int && data.bestDistance >= 0 && data.bestDistance <= 9999999
+        && data.vipLevel is int && data.vipLevel >= 0 && data.vipLevel <= 3
+        && data.isPublic is bool && data.isPublic == true
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGlobalChatMessage(data) {
+      return data.keys().hasAll(['channel', 'authorUid', 'authorName', 'frameId', 'vipLevel', 'text', 'createdAt'])
+        && data.keys().hasOnly(['channel', 'authorUid', 'authorName', 'frameId', 'vipLevel', 'text', 'createdAt'])
+        && data.channel == 'global'
+        && data.authorUid is string && data.authorUid == request.auth.uid
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 28
+        && data.frameId is string && data.frameId.size() >= 2 && data.frameId.size() <= 32 && data.frameId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.vipLevel is int && data.vipLevel >= 0 && data.vipLevel <= 3
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGameLiveConfig(data, configId) {
+      return configId == 'live'
+        && data.keys().hasAll(['scope', 'eventTitle', 'coinMultiplier', 'xpMultiplier', 'activeSeason', 'maintenanceBanner', 'updatedAt'])
+        && data.keys().hasOnly(['scope', 'eventTitle', 'coinMultiplier', 'xpMultiplier', 'activeSeason', 'maintenanceBanner', 'updatedAt'])
+        && data.scope == 'live'
+        && data.eventTitle is string && data.eventTitle.size() >= 2 && data.eventTitle.size() <= 64
+        && (data.coinMultiplier is int || data.coinMultiplier is float) && data.coinMultiplier >= 1 && data.coinMultiplier <= 5
+        && (data.xpMultiplier is int || data.xpMultiplier is float) && data.xpMultiplier >= 1 && data.xpMultiplier <= 5
+        && data.activeSeason is int && data.activeSeason >= 1 && data.activeSeason <= 5
+        && data.maintenanceBanner is string && data.maintenanceBanner.size() <= 140
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAntiCheatLog(data) {
+      return data.keys().hasAll(['authorUid', 'ninjaName', 'riskScore', 'reportedScore', 'reportedDistance', 'reason', 'status', 'createdAt'])
+        && data.keys().hasOnly(['authorUid', 'ninjaName', 'riskScore', 'reportedScore', 'reportedDistance', 'reason', 'status', 'createdAt'])
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.ninjaName is string && data.ninjaName.size() >= 2 && data.ninjaName.size() <= 28
+        && data.riskScore is int && data.riskScore >= 0 && data.riskScore <= 100
+        && data.reportedScore is int && data.reportedScore >= 0 && data.reportedScore <= 999999999
+        && data.reportedDistance is int && data.reportedDistance >= 0 && data.reportedDistance <= 99999999
+        && data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 160
+        && data.status is string && (data.status == 'flagged' || data.status == 'cleared' || data.status == 'banned')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, adminId) {
+      return data.keys().hasAll(['uid', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'grantedAt'])
+        && data.uid is string && data.uid == adminId
+        && data.grantedAt is timestamp;
+    }
+
+    function isCurrentPlayerSchema(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'ninjaName', 'frameId', 'vipLevel', 'coins',
+          'xp', 'level', 'rankPoints', 'highScore', 'bestDistance',
+          'totalRuns', 'selectedCharacterId', 'selectedSkinId',
+          'elitePassLevel', 'hasElitePass', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'ninjaName', 'frameId', 'vipLevel', 'coins',
+          'xp', 'level', 'rankPoints', 'highScore', 'bestDistance',
+          'totalRuns', 'selectedCharacterId', 'selectedSkinId',
+          'elitePassLevel', 'hasElitePass', 'updatedAt'
+        ]);
+    }
+
+    function isCurrentLeaderboardSchema(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'ninjaName', 'frameId', 'characterId',
+          'rankPoints', 'highScore', 'bestDistance', 'vipLevel',
+          'isPublic', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'ninjaName', 'frameId', 'characterId',
+          'rankPoints', 'highScore', 'bestDistance', 'vipLevel',
+          'isPublic', 'updatedAt'
+        ]);
+    }
+
+    match /players/{playerId} {
+      allow get: if isSignedIn()
+        && isValidId(playerId)
+        && playerId == request.auth.uid
+        && (resource == null || !('ownerUid' in resource.data) || resource.data.ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(playerId)
+        && isValidPlayerProfile(incoming(), playerId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(playerId)
+        && playerId == request.auth.uid
+        && (!('ownerUid' in resource.data) || existing().ownerUid == request.auth.uid)
+        && isValidPlayerProfile(incoming(), playerId)
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isCurrentPlayerSchema(existing())
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'ninjaName', 'frameId', 'vipLevel', 'coins', 'xp', 'level',
+              'rankPoints', 'highScore', 'bestDistance', 'totalRuns',
+              'selectedCharacterId', 'selectedSkinId', 'elitePassLevel',
+              'hasElitePass', 'updatedAt'
+            ])
+          )
+          || !isCurrentPlayerSchema(existing())
+        );
+      allow delete: if isVerifiedUser() && isValidId(playerId) && playerId == request.auth.uid && (!('ownerUid' in resource.data) || existing().ownerUid == request.auth.uid);
+    }
+
+    match /leaderboard/{playerId} {
+      allow get: if isSignedIn()
+        && isValidId(playerId)
+        && (
+          (resource == null && playerId == request.auth.uid)
+          || (resource != null && (resource.data.isPublic == true || playerId == request.auth.uid))
+        );
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerifiedUser()
+        && isValidId(playerId)
+        && isValidLeaderboardEntry(incoming(), playerId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(playerId)
+        && isValidLeaderboardEntry(incoming(), playerId)
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isCurrentLeaderboardSchema(existing())
+            && existing().ownerUid == request.auth.uid
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'ninjaName', 'frameId', 'characterId', 'rankPoints',
+              'highScore', 'bestDistance', 'vipLevel', 'updatedAt'
+            ])
+          )
+          || (
+            !isCurrentLeaderboardSchema(existing())
+            && playerId == request.auth.uid
+            && (!('ownerUid' in resource.data) || existing().ownerUid == request.auth.uid)
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(playerId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    match /globalChat/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && existing().channel == 'global';
+      allow list: if isSignedIn() && resource.data.channel == 'global';
+      allow create: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidGlobalChatMessage(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(messageId) && (existing().authorUid == request.auth.uid || isAdmin());
+    }
+
+    match /gameConfig/{configId} {
+      allow get: if isSignedIn()
+        && isValidId(configId)
+        && ((resource == null && configId == 'live') || (resource != null && resource.data.scope == 'live'));
+      allow list: if isSignedIn() && resource.data.scope == 'live';
+      allow create: if isAdmin() && isValidId(configId) && isValidGameLiveConfig(incoming(), configId) && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && isValidGameLiveConfig(incoming(), configId)
+        && incoming().updatedAt == request.time
+        && (
+          !('scope' in resource.data)
+          || (
+            incoming().scope == existing().scope
+            && incoming().diff(existing()).affectedKeys().hasOnly(['eventTitle', 'coinMultiplier', 'xpMultiplier', 'activeSeason', 'maintenanceBanner', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /antiCheatLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin() && resource.data.riskScore >= 0;
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidAntiCheatLog(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().status == 'flagged'
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(logId)
+        && isValidAntiCheatLog(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isAdmin() && isValidId(adminId);
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdminRecord(incoming(), adminId) && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+  }
+}

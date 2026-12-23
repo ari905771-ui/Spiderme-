@@ -1,0 +1,26 @@
+{
+  "appId": "com.spiderme.com",
+  "appName": "Spiderme",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "backgroundColor": "#080C16",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#080C16",
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false,
+    "useLegacyBridge": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "backgroundColor": "#080C16",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    }
+  }
+}

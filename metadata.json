@@ -1,0 +1,6 @@
+{
+  "name": "Duel Pendekar: Dark Fantasy 1v1",
+  "description": "Game pertarungan pedang 1v1 dark fantasy dengan optimasi Android 4GB RAM & Helio G99, mode Ultra HD 60 FPS, 5 hero, skin, dan upgrade stat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
