@@ -3098,6 +3098,14 @@ export class OpenWorldCityEngine {
       [-124, 21, -158, 21],
       [78, -8, 118, -8],
       [-52, 8, -90, 8],
+      [62, 42, 118, 42],
+      [126, 18, 126, 86],
+      [154, -42, 204, -42],
+      [-148, -58, -148, 42],
+      [-184, 12, -132, 12],
+      [82, -108, 142, -108],
+      [210, 72, 210, 132],
+      [-204, 86, -154, 86],
     ];
     routes.forEach(([ax, az, bx, bz], i) => {
       const rig = buildPedestrianMesh(shirts[i % shirts.length], pants[i % pants.length]);
@@ -3211,6 +3219,10 @@ export class OpenWorldCityEngine {
       { axis: 'z', lanePos: -59.2, min: -195, max: 160, start: 50, speed: 15, dir: -1 },
       { axis: 'z', lanePos: 121.2, min: -195, max: 185, start: -80, speed: 16, dir: 1 },
       { axis: 'z', lanePos: 114.8, min: -195, max: 185, start: 90, speed: 15, dir: -1 },
+      { axis: 'x', lanePos: 181.8, min: 105, max: 260, start: 125, speed: 14, dir: 1 },
+      { axis: 'x', lanePos: 188.2, min: 105, max: 260, start: 225, speed: 12, dir: -1 },
+      { axis: 'z', lanePos: -142.8, min: -220, max: 80, start: -180, speed: 16, dir: 1 },
+      { axis: 'z', lanePos: -149.2, min: -220, max: 80, start: -90, speed: 13, dir: -1 },
     ];
     trafficDefs.forEach((def, idx) => {
       const rig = buildSportsCarMesh(carColors[idx % carColors.length]);
@@ -3850,13 +3862,27 @@ export class OpenWorldCityEngine {
           nj.x = next.x;
           nj.z = next.z;
           animateCharacterRig(nj.rig, 'NarutoRun', this.animTime + nj.patrolPhase, dt);
+        } else if (distPlayer > 1.9) {
+          // Tactical close-range AI: circle the hero instead of standing still.
+          const orbitSign = Math.sin(nj.patrolPhase) >= 0 ? 1 : -1;
+          const orbitX = Math.cos(nj.yaw) * orbitSign;
+          const orbitZ = -Math.sin(nj.yaw) * orbitSign;
+          const strafe = this.resolveBuildingCollision(
+            nj.x + orbitX * (nj.isCommander ? 3.6 : 2.6) * dt,
+            nj.z + orbitZ * (nj.isCommander ? 3.6 : 2.6) * dt,
+            0.7
+          );
+          nj.x = strafe.x;
+          nj.z = strafe.z;
+          nj.patrolPhase += dt * 0.9;
+          animateCharacterRig(nj.rig, 'MeleePunch1', this.animTime + nj.patrolPhase, dt);
         } else {
           animateCharacterRig(nj.rig, 'MeleePunch1', this.animTime + nj.patrolPhase, dt);
         }
 
         nj.attackTimer -= dt;
         if (nj.attackTimer <= 0 && distPlayer < 22) {
-          nj.attackTimer = nj.isCommander ? 1.85 : 2.6;
+          nj.attackTimer = nj.isCommander ? 1.65 : 2.25;
           if (distPlayer <= 3.6) {
             this.playerHp = Math.max(0, this.playerHp - (nj.isCommander ? 18 : 12));
             this.combatRedFlash = Math.max(this.combatRedFlash, 0.72);
@@ -3905,9 +3931,13 @@ export class OpenWorldCityEngine {
       nj.rig.root.rotation.y = nj.yaw;
     }
 
-    // 3. AI Traffic Driver Cars
+    // 3. AI Traffic Driver Cars with gentle yielding when the hero is nearby.
     for (const tc of this.trafficCars) {
-      tc.pos += tc.dir * tc.speed * dt;
+      const carX = tc.axis === 'x' ? tc.pos : tc.lanePos;
+      const carZ = tc.axis === 'z' ? tc.pos : tc.lanePos;
+      const playerNearRoad = Math.hypot(this.px - carX, this.pz - carZ) < 8.5;
+      const cruiseSpeed = playerNearRoad ? tc.speed * 0.48 : tc.speed;
+      tc.pos += tc.dir * cruiseSpeed * dt;
       if (tc.pos > tc.max) tc.pos = tc.min;
       if (tc.pos < tc.min) tc.pos = tc.max;
       if (tc.axis === 'x') tc.rig.group.position.set(tc.pos, 0, tc.lanePos);
