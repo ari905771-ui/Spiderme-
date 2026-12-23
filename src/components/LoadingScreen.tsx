@@ -16,12 +16,12 @@ interface LoadingScreenProps {
   onLogout: () => void;
 }
 
-const LOADING_DURATION_MS = 12000;
+const LOADING_DURATION_MS = 7000;
 
 export function LoadingScreen({ onReady, user, authBusy, authError, onLogin, onLogout }: LoadingScreenProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState(0);
-  const [secondsLeft, setSecondsLeft] = useState(12);
+  const [secondsLeft, setSecondsLeft] = useState(7);
   const [phaseLabel, setPhaseLabel] = useState('Memuat Kota 3D Spiderme...');
   const [audioHint, setAudioHint] = useState(false);
   const [ready, setReady] = useState(false);
