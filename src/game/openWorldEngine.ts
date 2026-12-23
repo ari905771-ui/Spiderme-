@@ -688,9 +688,9 @@ export class OpenWorldCityEngine {
     this.renderer.setSize(width, height);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.16;
     this.renderer.shadowMap.enabled = save.settings.graphicsQuality !== 'lite';
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     container.innerHTML = '';
     container.appendChild(this.renderer.domElement);
@@ -760,7 +760,8 @@ export class OpenWorldCityEngine {
     this.sunLight = new THREE.DirectionalLight('#FFF7ED', 2.25);
     this.sunLight.position.set(115, 150, 60);
     this.sunLight.castShadow = save.settings.graphicsQuality !== 'lite';
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.mapSize.set(save.settings.graphicsQuality === 'ultra' ? 2048 : 1024, save.settings.graphicsQuality === 'ultra' ? 2048 : 1024);
+    this.sunLight.shadow.radius = save.settings.graphicsQuality === 'ultra' ? 4 : 2;
     this.sunLight.shadow.camera.near = 10;
     this.sunLight.shadow.camera.far = 420;
     this.sunLight.shadow.camera.left = -165;
@@ -906,22 +907,27 @@ export class OpenWorldCityEngine {
 
   public applyGraphicsSettings(settings: GameSettings) {
     const q = settings.graphicsQuality;
-    const maxDpr = q === 'ultra' ? 2 : q === 'hd' ? 1.5 : 1;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-    this.renderer.shadowMap.enabled = q !== 'lite';
-    this.sunLight.castShadow = q !== 'lite';
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+    const qualityCap = q === 'ultra' ? (isTouchDevice ? 1.35 : 1.85) : q === 'hd' ? (isTouchDevice ? 1.2 : 1.5) : 0.9;
+    const softwareCap = this.isSoftwareGl ? 0.85 : qualityCap;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityCap, softwareCap));
+    this.renderer.shadowMap.enabled = q !== 'lite' && !this.isSoftwareGl;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.sunLight.castShadow = q !== 'lite' && !this.isSoftwareGl;
+    this.sunLight.shadow.mapSize.set(q === 'ultra' && !isTouchDevice ? 2048 : 1024, q === 'ultra' && !isTouchDevice ? 2048 : 1024);
+    this.sunLight.shadow.radius = q === 'ultra' ? 4 : 2;
     if (q === 'ultra') {
-      this.renderer.toneMappingExposure = settings.enableBloom ? 1.32 : 1.22;
-      this.scene.environmentIntensity = 1.05;
-      this.sunLight.intensity = 2.65;
+      this.renderer.toneMappingExposure = settings.enableBloom ? 1.28 : 1.2;
+      this.scene.environmentIntensity = 0.98;
+      this.sunLight.intensity = 2.55;
     } else if (q === 'hd') {
-      this.renderer.toneMappingExposure = 1.12;
-      this.scene.environmentIntensity = 0.72;
-      this.sunLight.intensity = 2.25;
+      this.renderer.toneMappingExposure = 1.16;
+      this.scene.environmentIntensity = 0.82;
+      this.sunLight.intensity = 2.35;
     } else {
-      this.renderer.toneMappingExposure = 1.0;
-      this.scene.environmentIntensity = 0.48;
-      this.sunLight.intensity = 1.85;
+      this.renderer.toneMappingExposure = 1.02;
+      this.scene.environmentIntensity = 0.52;
+      this.sunLight.intensity = 1.9;
     }
     const width = Math.max(320, this.container.clientWidth);
     const height = Math.max(240, this.container.clientHeight);
