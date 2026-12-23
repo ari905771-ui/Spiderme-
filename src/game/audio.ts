@@ -608,10 +608,13 @@ class RunnerDashAudioEngine {
   public playWebShot() {
     const v = this.sfxGain * 0.95;
     if (v <= 0.002) return;
-    // Crisp "thwip!" air zip + tight elastic snap
-    this.playNoiseBurst(2600, 'bandpass', 2.2, 0.13, v * 1.15, 780, 0);
-    this.playTone(980, 0.09, 'sine', v * 0.55, 290, 0);
-    this.playNoiseBurst(1600, 'highpass', 1.2, 0.07, v * 0.65, 3200, 0.03);
+    // Original cinematic web "thwip": a fast air cut, elastic snap and soft silk-like tail.
+    // This is a newly synthesized effect, not sampled audio from any film.
+    this.playNoiseBurst(3200, 'bandpass', 2.4, 0.105, v * 1.2, 720, 0);
+    this.playTone(1120, 0.075, 'sine', v * 0.62, 260, 0);
+    this.playTone(188, 0.16, 'triangle', v * 0.42, 74, 0.018);
+    this.playNoiseBurst(1450, 'highpass', 1.15, 0.12, v * 0.55, 3600, 0.035);
+    this.playTone(640, 0.11, 'sine', v * 0.22, 360, 0.045);
   }
 
   public playDragonRoar() {
@@ -705,11 +708,13 @@ class RunnerDashAudioEngine {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'id-ID';
-      utter.rate = 0.98;
-      utter.pitch = 1.05;
+      utter.rate = 0.94;
+      utter.pitch = 0.98;
       utter.volume = Math.max(0.2, Math.min(1, this.sfxVolume));
       const voices = window.speechSynthesis.getVoices();
-      const idVoice = voices.find((vo) => vo.lang.toLowerCase().startsWith('id'));
+      const idVoice = voices.find((vo) => vo.lang.toLowerCase().startsWith('id'))
+        || voices.find((vo) => vo.lang.toLowerCase().startsWith('ms'));
+      if (!idVoice && voices.length > 0) utter.voice = voices[0];
       if (idVoice) utter.voice = idVoice;
       window.speechSynthesis.speak(utter);
     } catch {
