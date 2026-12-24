@@ -507,6 +507,7 @@ export class OpenWorldCityEngine {
   private customHeroRoot: THREE.Object3D | null = null;
   private customHeroMixer: THREE.AnimationMixer | null = null;
   private customHeroClips: THREE.AnimationClip[] = [];
+  private customHeroIdleClip: THREE.AnimationClip | null = null;
   private swordSlashMesh: THREE.Mesh | null = null;
   private swordSlashTimer = 0;
   private activeSkinId: string;
@@ -1180,6 +1181,7 @@ export class OpenWorldCityEngine {
       this.customHeroMixer?.stopAllAction();
       this.customHeroMixer = null;
       this.customHeroClips = gltf.animations;
+      this.customHeroIdleClip = gltf.animations.find((clip) => /idle|stand|breath/i.test(clip.name)) || gltf.animations[0] || null;
       const model = gltf.scene;
       model.traverse((node) => {
         if (node instanceof THREE.Mesh) {
@@ -1207,9 +1209,14 @@ export class OpenWorldCityEngine {
       this.charRig.root.visible = false;
       if (gltf.animations.length > 0) {
         this.customHeroMixer = new THREE.AnimationMixer(model);
-        const idle = gltf.animations.find((clip) => /idle|stand|breath/i.test(clip.name)) || gltf.animations[0];
+        const idle = this.customHeroIdleClip || gltf.animations[0];
         const action = this.customHeroMixer.clipAction(idle);
         action.reset().fadeIn(0.2).play();
+        this.customHeroMixer.addEventListener('finished', () => {
+          if (!this.customHeroMixer || !this.customHeroIdleClip) return;
+          this.customHeroMixer.stopAllAction();
+          this.customHeroMixer.clipAction(this.customHeroIdleClip).reset().fadeIn(0.16).play();
+        });
       }
       this.callbacks.onEventToast?.(`Hero ${heroName} berhasil dimuat!`);
       this.emitHud();
@@ -1236,6 +1243,7 @@ export class OpenWorldCityEngine {
     this.customHeroMixer?.stopAllAction();
     this.customHeroMixer = null;
     this.customHeroClips = [];
+    this.customHeroIdleClip = null;
     this.charRig.root.visible = this.vehicle === 'foot' || this.vehicle === 'cross';
   }
 
