@@ -107,16 +107,46 @@ export function OpenWorldView({
   const speakGameText = (text: string) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) return;
     const cleanText = text.replace(/\s+/g, ' ').trim();
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-    utterance.lang = 'id-ID';
-    utterance.rate = 0.94;
-    utterance.pitch = 0.82;
-    const voices = window.speechSynthesis.getVoices();
-    const indonesianVoices = voices.filter((voice) => voice.lang.toLowerCase().startsWith('id'));
-    const maleVoice = indonesianVoices.find((voice) => /male|andika|dimas|budi|indra|ardi|raka/i.test(voice.name));
-    utterance.voice = maleVoice || indonesianVoices[0] || voices.find((voice) => voice.lang.toLowerCase().startsWith('id')) || null;
-    window.speechSynthesis.speak(utterance);
+    const synth = window.speechSynthesis;
+    synth.cancel();
+
+    const speak = () => {
+      const voices = synth.getVoices();
+      const englishVoices = voices.filter((voice) => /^en([-_]|$)/i.test(voice.lang));
+      // Prefer natural-sounding English voices exposed by Android; voice availability
+      // depends on the speech engine and language packs installed on the device.
+      const preferredVoice =
+        englishVoices.find((voice) => /natural|enhanced|neural|premium/i.test(voice.name)) ||
+        englishVoices.find((voice) => /google|english.*(us|uk)|samantha|aria|jenny/i.test(voice.name)) ||
+        englishVoices.find((voice) => /en-US/i.test(voice.lang)) ||
+        englishVoices[0] ||
+        null;
+
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+      utterance.lang = preferredVoice?.lang || 'en-US';
+      utterance.voice = preferredVoice;
+      // Slightly expressive anime-dub pacing; this tunes the system voice rather
+      // than synthesizing a copyrighted character or guaranteeing a specific timbre.
+      utterance.rate = 0.92;
+      utterance.pitch = 1.08;
+      utterance.volume = 1;
+      synth.speak(utterance);
+    };
+
+    // Android may populate its voice list asynchronously after WebView startup.
+    if (synth.getVoices().length > 0) speak();
+    else {
+      const onVoicesChanged = () => {
+        synth.removeEventListener('voiceschanged', onVoicesChanged);
+        speak();
+      };
+      synth.addEventListener('voiceschanged', onVoicesChanged);
+      window.setTimeout(() => {
+        synth.removeEventListener('voiceschanged', onVoicesChanged);
+        if (synth.speaking || synth.pending) return;
+        speak();
+      }, 900);
+    }
   };
 
   const [hud, setHud] = useState<OpenWorldHudSnapshot>({
