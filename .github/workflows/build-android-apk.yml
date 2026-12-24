@@ -1,4 +1,4 @@
-name: Build Android APK (Spiderme)
+name: Build Android APK + OBB (Spiderme)
 
 on:
   push:
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build-apk:
-    name: Build Spiderme Android APK
+    name: Build Spiderme Android APK + OBB
     runs-on: ubuntu-24.04
     timeout-minutes: 45
 
@@ -51,8 +51,6 @@ jobs:
           set -euo pipefail
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          printf 'sdk_root=%s\n' "$ANDROID_HOME" >> "$GITHUB_OUTPUT"
-        id: android-sdk
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -62,6 +60,22 @@ jobs:
 
       - name: Build web game
         run: npm run build
+
+      - name: Validate web bundle for blank-screen risks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          if ! find dist -type f \( -name '*.js' -o -name '*.css' \) -size +0c | grep -q .; then
+            echo "Tidak ditemukan bundle JS/CSS di dist."
+            exit 1
+          fi
+          if grep -Eq 'src="/src/|href="/src/' dist/index.html; then
+            echo "HTML masih menunjuk source development /src."
+            exit 1
+          fi
+          echo "Web bundle OK:"
+          find dist -maxdepth 2 -type f | head -80
 
       - name: Install pinned Capacitor 7 toolchain
         run: npm install --no-save --legacy-peer-deps --no-audit --no-fund --package-lock=false @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
@@ -112,16 +126,45 @@ jobs:
           APK_SRC="$(find android/app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
           test -n "$APK_SRC"
           test -s "$APK_SRC"
-          mkdir -p apk-output
-          cp "$APK_SRC" "apk-output/Spiderme-Android-v${{ github.run_number }}.apk"
-          sha256sum apk-output/*.apk
-          ls -lh apk-output/
+          mkdir -p release-output
+          cp "$APK_SRC" "release-output/Spiderme-Android-v${{ github.run_number }}.apk"
+          sha256sum release-output/*.apk
 
-      - name: Upload APK artifact
+      - name: Package and verify Android expansion OBB
+        shell: bash
+        env:
+          APP_ID: com.sepiderme.city.com
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ github.event.inputs.version_name || format('1.0.{0}', github.run_number) }}
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          OBB_NAME="main.${VERSION_CODE}.${APP_ID}.obb"
+          mkdir -p obb-stage/assets
+          cp -a dist/. obb-stage/assets/
+          cat > obb-stage/obb-manifest.json <<EOF
+          {
+            "packageName": "${APP_ID}",
+            "versionCode": ${VERSION_CODE},
+            "versionName": "${VERSION_NAME}",
+            "format": "zip-compatible Android expansion archive",
+            "content": "Spiderme web game bundle; APK also embeds the same bundle so first launch does not depend on external OBB extraction."
+          }
+          EOF
+          (cd obb-stage && zip -qr "../release-output/${OBB_NAME}" .)
+          unzip -t "release-output/${OBB_NAME}"
+          unzip -l "release-output/${OBB_NAME}" | head -80
+          test -s "release-output/${OBB_NAME}"
+          sha256sum release-output/*.obb
+          ls -lh release-output/
+
+      - name: Upload APK and OBB artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Spiderme-Android-APK-${{ github.run_number }}
-          path: apk-output/*.apk
+          name: Spiderme-Android-APK-OBB-${{ github.run_number }}
+          path: |
+            release-output/*.apk
+            release-output/*.obb
           if-no-files-found: error
           retention-days: 30
 
@@ -130,9 +173,18 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: "Spiderme Android APK v1.0.${{ github.run_number }}"
-          body: "Automated Android APK build for Spiderme. Android minimum API 24, target API 35."
-          files: apk-output/*.apk
+          name: "Spiderme Android APK + OBB v1.0.${{ github.run_number }}"
+          body: |
+            Automated Spiderme Android build.
+            - APK: installable app; game web assets are bundled inside APK for reliable first launch.
+            - OBB: matching expansion archive containing the same web game bundle and obb-manifest.json.
+            - Package: com.sepiderme.city.com
+            - Version code: ${{ github.run_number }}
+            - Minimum API 24, target API 35.
+            Note: this OBB is published as a companion data archive; the current Capacitor app loads its bundled APK assets and does not extract/read the OBB at runtime.
+          files: |
+            release-output/*.apk
+            release-output/*.obb
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
