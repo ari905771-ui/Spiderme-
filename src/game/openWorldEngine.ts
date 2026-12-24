@@ -1270,7 +1270,7 @@ export class OpenWorldCityEngine {
     const dirZ = Math.cos(this.yaw);
     const reach = ultimate ? 7.5 : 2.8 + skillIndex * 1.25;
     const radius = ultimate ? 8.5 : 2.8 + skillIndex * 1.2;
-    const damage = Math.round(this.heroPower * (ultimate ? 3.4 : 1.0 + slot * 0.42));
+    const damage = Math.round(this.heroPower * (ultimate ? 3.4 : 1.0 + skillIndex * 0.42));
     const hitX = this.px + dirX * reach;
     const hitZ = this.pz + dirZ * reach;
     this.spawnHitRing(hitX, 1.15, hitZ, color);
