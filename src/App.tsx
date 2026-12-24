@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoadingScreen } from './components/LoadingScreen';
+import { MainMenu } from './components/MainMenu';
 import { OpenWorldView } from './components/OpenWorldView';
 import { SettingsModal } from './components/SettingsModal';
 import { auth } from './firebase';
@@ -22,7 +23,9 @@ import type {
 } from './game/types';
 
 export function App() {
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [mainMenu, setMainMenu] = useState(true);
+  const [restoreCheckpoint, setRestoreCheckpoint] = useState(false);
   const [save, setSave] = useState<PlayerSaveData>(() => loadLocalSave());
   const [networkMode, setNetworkMode] = useState<NetworkMode>(() => (navigator.onLine ? 'online' : 'offline'));
   const [authUser, setAuthUser] = useState<AuthSessionUser | null>(null);
@@ -261,11 +264,28 @@ export function App() {
     <ErrorBoundary>
       <div className="flex h-full w-full items-center justify-center overflow-hidden bg-[#04070E]">
         <div className="game-frame-16x9 text-slate-100">
-          {loading ? (
+          {mainMenu ? (
+            <MainMenu
+              save={save}
+              onNewGame={() => {
+                try { localStorage.removeItem('spiderme-world-checkpoint-v1'); } catch { /* storage unavailable */ }
+                setRestoreCheckpoint(false);
+                setMainMenu(false);
+                setLoading(true);
+              }}
+              onContinue={() => {
+                setRestoreCheckpoint(true);
+                setMainMenu(false);
+                setLoading(true);
+              }}
+              onSettings={() => setSettingsOpen(true)}
+            />
+          ) : loading ? (
             <LoadingScreen onReady={() => setLoading(false)} />
           ) : (
             <OpenWorldView
               save={save}
+              restoreCheckpoint={restoreCheckpoint}
               networkMode={isOffline ? 'offline' : networkMode}
               isDeviceOffline={isOffline}
               localPlayerId={mpPlayerId}
