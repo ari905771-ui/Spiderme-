@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
+import { Play, RotateCcw, Settings, Volume2 } from 'lucide-react';
 import type { PlayerSaveData } from '../game/types';
 import { audioEngine } from '../game/audio';
 
@@ -16,6 +16,7 @@ export function MainMenu({ save, onNewGame, onContinue, onSettings }: MainMenuPr
     audioEngine.unlock();
     audioEngine.playButtonClick();
     audioEngine.startMusic('spiderme');
+    audioEngine.speakDubbingId('Suara cerita Spiderme aktif. Selamat bermain.');
     action();
   };
 
