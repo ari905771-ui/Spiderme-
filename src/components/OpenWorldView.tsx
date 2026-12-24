@@ -58,6 +58,7 @@ import {
 
 interface OpenWorldViewProps {
   save: PlayerSaveData;
+  restoreCheckpoint?: boolean;
   networkMode: NetworkMode;
   isDeviceOffline?: boolean;
   localPlayerId: string;
@@ -81,6 +82,7 @@ interface OpenWorldViewProps {
 
 export function OpenWorldView({
   save,
+  restoreCheckpoint = false,
   networkMode,
   isDeviceOffline = false,
   localPlayerId,
@@ -107,50 +109,7 @@ export function OpenWorldView({
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [gameVoiceEnabled, setGameVoiceEnabled] = useState(true);
   const lastSpokenTextRef = useRef('');
-  const speakGameText = (text: string) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) return;
-    const cleanText = text.replace(/\s+/g, ' ').trim();
-    const synth = window.speechSynthesis;
-    synth.cancel();
 
-    const speak = () => {
-      const voices = synth.getVoices();
-      const englishVoices = voices.filter((voice) => /^en([-_]|$)/i.test(voice.lang));
-      // Prefer natural-sounding English voices exposed by Android; voice availability
-      // depends on the speech engine and language packs installed on the device.
-      const preferredVoice =
-        englishVoices.find((voice) => /natural|enhanced|neural|premium/i.test(voice.name)) ||
-        englishVoices.find((voice) => /google|english.*(us|uk)|samantha|aria|jenny/i.test(voice.name)) ||
-        englishVoices.find((voice) => /en-US/i.test(voice.lang)) ||
-        englishVoices[0] ||
-        null;
-
-      const utterance = new SpeechSynthesisUtterance(cleanText);
-      utterance.lang = preferredVoice?.lang || 'en-US';
-      utterance.voice = preferredVoice;
-      // Slightly expressive anime-dub pacing; this tunes the system voice rather
-      // than synthesizing a copyrighted character or guaranteeing a specific timbre.
-      utterance.rate = 0.92;
-      utterance.pitch = 1.08;
-      utterance.volume = 1;
-      synth.speak(utterance);
-    };
-
-    // Android may populate its voice list asynchronously after WebView startup.
-    if (synth.getVoices().length > 0) speak();
-    else {
-      const onVoicesChanged = () => {
-        synth.removeEventListener('voiceschanged', onVoicesChanged);
-        speak();
-      };
-      synth.addEventListener('voiceschanged', onVoicesChanged);
-      window.setTimeout(() => {
-        synth.removeEventListener('voiceschanged', onVoicesChanged);
-        if (synth.speaking || synth.pending) return;
-        speak();
-      }, 900);
-    }
-  };
 
   const [hud, setHud] = useState<OpenWorldHudSnapshot>({
     vehicle: 'foot',
@@ -249,7 +208,7 @@ export function OpenWorldView({
         setToastMsg(msg);
         window.setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 3400);
       },
-    });
+    }, restoreCheckpoint);
     engineRef.current = engine;
     return () => {
       engine.dispose();
@@ -264,15 +223,7 @@ export function OpenWorldView({
     }
   }, [worldPeers, networkMode]);
 
-  // Read mission/story/cutscene text aloud in Indonesian when it changes.
-  useEffect(() => {
-    if (!gameVoiceEnabled) return;
-    const activeText = hud.storyDialog?.text || hud.cutsceneCaption || (hud.isEndingMovie ? hud.endingMovieCaption : '') || `${hud.missionTitle}. ${hud.missionHint}`;
-    const normalized = activeText.trim();
-    if (!normalized || normalized === lastSpokenTextRef.current) return;
-    lastSpokenTextRef.current = normalized;
-    speakGameText(normalized);
-  }, [gameVoiceEnabled, hud.storyDialog?.text, hud.cutsceneCaption, hud.isEndingMovie, hud.endingMovieCaption, hud.missionTitle, hud.missionHint]);
+
 
   useEffect(() => {
     if (engineRef.current) {
@@ -372,12 +323,13 @@ export function OpenWorldView({
           audioEngine.unlock();
           const nextEnabled = !gameVoiceEnabled;
           setGameVoiceEnabled(nextEnabled);
+          audioEngine.setDubbingEnabled(nextEnabled);
           if (nextEnabled) {
             const textToRead = hud.storyDialog?.text || hud.cutsceneCaption || (hud.isEndingMovie ? hud.endingMovieCaption : '') || `${hud.missionTitle}. ${hud.missionHint}`;
             lastSpokenTextRef.current = textToRead;
-            speakGameText(textToRead);
-          } else if ('speechSynthesis' in window) {
-            window.speechSynthesis.cancel();
+            audioEngine.speakDubbingId(textToRead);
+          } else {
+            audioEngine.stopDubbing();
           }
         }}
         title={gameVoiceEnabled ? 'Dubbing aktif' : 'Dubbing nonaktif'}
