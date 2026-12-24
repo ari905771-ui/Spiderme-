@@ -99,6 +99,7 @@ export function OpenWorldView({
   const [missionOpen, setMissionOpen] = useState(false);
   const [heroOpen, setHeroOpen] = useState(false);
   const [teleportOpen, setTeleportOpen] = useState(false);
+  const [mapPin, setMapPin] = useState<{ left: number; top: number } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const [hud, setHud] = useState<OpenWorldHudSnapshot>({
@@ -384,7 +385,19 @@ export function OpenWorldView({
             {/* TOP LEFT: GTA SA Square Radar + HP Bar + Compact Stats + Non-Overlapping Mission Card */}
             <div className="flex min-w-0 flex-1 items-start gap-1.5 sm:gap-2">
               <div className="flex shrink-0 flex-col gap-1">
-                <div className="relative h-14 w-14 overflow-hidden rounded-lg border-2 border-white/45 bg-emerald-950/95 shadow-lg sm:h-16 sm:w-16 lg:h-20 lg:w-20">
+                <div
+                  className="relative h-14 w-14 cursor-crosshair overflow-hidden rounded-lg border-2 border-white/45 bg-emerald-950/95 shadow-lg sm:h-16 sm:w-16 lg:h-20 lg:w-20"
+                  title="Ketuk peta untuk menandai lokasi"
+                  onClick={(event) => {
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setMapPin({
+                      left: Math.max(3, Math.min(97, ((event.clientX - rect.left) / rect.width) * 100)),
+                      top: Math.max(3, Math.min(97, ((event.clientY - rect.top) / rect.height) * 100)),
+                    });
+                    setToastMsg('Lokasi berhasil ditandai di peta. Ketuk tempat lain untuk memindahkan tanda.');
+                    window.setTimeout(() => setToastMsg(null), 2400);
+                  }}
+                >
                   {/* Ocean + Pulau Mercusuar + Jembatan Pantai + Beach + Canal + Jembatan Kota + Wide Ring Roads */}
                   <div className="absolute inset-y-0 left-0 w-[23.8%] bg-sky-600/85" />
                   <div className="absolute left-[6.5%] top-[48%] h-[11%] w-[9%] rounded-full bg-emerald-600 ring-1 ring-amber-300/80" />
@@ -437,9 +450,15 @@ export function OpenWorldView({
                       style={{ left: `${toRadarX(p.x)}%`, top: `${toRadarZ(p.z)}%` }}
                     />
                   ))}
+                  {mapPin && (
+                    <div
+                      className="pointer-events-none absolute z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-fuchsia-500 shadow-[0_0_10px_3px_rgba(217,70,239,0.8)]"
+                      style={{ left: `${mapPin.left}%`, top: `${mapPin.top}%` }}
+                    />
+                  )}
                   {/* Player marker */}
                   <div
-                    className="absolute h-3 w-3 rounded-full bg-white ring-2 ring-amber-400"
+                    className="pointer-events-none absolute z-20 h-3 w-3 rounded-full bg-white ring-2 ring-amber-400"
                     style={{
                       left: `${toRadarX(hud.playerX)}%`,
                       top: `${toRadarZ(hud.playerZ)}%`,
@@ -447,6 +466,7 @@ export function OpenWorldView({
                     }}
                   />
                 </div>
+                <div className="px-0.5 text-[7px] font-bold leading-none text-cyan-100/90 sm:text-[8px]">Ketuk = tandai</div>
                 {/* GTA SA HP Bar directly under radar */}
                 <div className="h-1.5 w-14 overflow-hidden rounded-full border border-white/35 bg-slate-950/90 sm:h-2 sm:w-16 lg:w-20">
                   <div
