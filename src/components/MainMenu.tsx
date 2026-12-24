@@ -52,10 +52,10 @@ export function MainMenu({ save, onNewGame, onContinue, onSettings }: MainMenuPr
           <h2 className="max-w-lg text-4xl font-black leading-[.98] sm:text-6xl">KOTA INI<br/><span className="text-cyan-300">PUNYA CERITA.</span></h2>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-300 sm:text-base">Hari yang damai. Sepulang sekolah, rasa lapar membawa seorang pemuda ke sebuah burger yang mengubah segalanya.</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <button type="button" onClick={() => begin(onNewGame)} className="flex items-center gap-2 rounded-xl bg-red-500 px-6 py-3 text-sm font-black text-white shadow-[0_8px_35px_rgba(239,68,68,.35)] transition hover:bg-red-400 active:scale-95"><Play className="h-4 w-4 fill-current"/> NEW GAME</button>
+            <button type="button" onClick={() => begin(onNewGame)} className="flex items-center gap-2 rounded-xl bg-red-500 px-6 py-3 text-sm font-black text-white shadow-[0_8px_35px_rgba(239,68,68,.35)] transition hover:bg-red-400 active:scale-95"><Play className="h-4 w-4 fill-current"/> MULAI BARU</button>
             <button type="button" onClick={() => begin(onContinue)} className="flex items-center gap-2 rounded-xl border border-cyan-300/50 bg-slate-950/65 px-5 py-3 text-sm font-black text-cyan-100 transition hover:bg-cyan-950/80 active:scale-95"><RotateCcw className="h-4 w-4"/> LANJUTKAN</button>
           </div>
-          <div className="mt-4 flex items-center gap-2 text-[11px] text-slate-400"><Volume2 className="h-3.5 w-3.5 text-cyan-300"/> Sentuh NEW GAME untuk mengaktifkan suara dubbing dan memulai cerita.</div>
+          <div className="mt-4 flex items-center gap-2 text-[11px] text-slate-400"><Volume2 className="h-3.5 w-3.5 text-cyan-300"/> Sentuh MULAI BARU untuk mengaktifkan suara dubbing dan memulai cerita.</div>
         </div>
         <div className="pointer-events-none absolute bottom-[9%] right-[7%] hidden h-[78%] w-[35%] items-end justify-center sm:flex">
           <div className="absolute bottom-0 h-3/4 w-3/4 rounded-full bg-cyan-400/20 blur-3xl" />
