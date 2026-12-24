@@ -13,6 +13,7 @@ class RunnerDashAudioEngine {
   private loopTimer: number | null = null;
   private step = 0;
   private footParity = 0;
+  private dubbingEnabled = true;
 
   // Continuous motocross engine synthesizer state (warm soft-clipped dual cylinder + exhaust flutter)
   private motoNodes: {
@@ -698,22 +699,48 @@ class RunnerDashAudioEngine {
     this.playNoiseBurst(900, 'bandpass', 1.1, 0.45, v * 0.8, 2800, 0);
   }
 
+  public setDubbingEnabled(enabled: boolean) {
+    this.dubbingEnabled = enabled;
+    if (!enabled) this.stopDubbing();
+  }
+
   public speakDubbingId(text: string) {
-    if (this.sfxMuted || this.sfxVolume <= 0.02) return;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (!this.dubbingEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const clean = text.replace(/\\s+/g, ' ').trim();
+    if (!clean) return;
+    const synth = window.speechSynthesis;
+    const speak = () => {
+      if (!this.dubbingEnabled) return;
+      try {
+        const voices = synth.getVoices();
+        const idVoice = voices.find((vo) => /^id([-_]|$)/i.test(vo.lang));
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.lang = idVoice?.lang || 'id-ID';
+        if (idVoice) utter.voice = idVoice;
+        utter.rate = 0.94;
+        utter.pitch = 1.04;
+        utter.volume = 1;
+        synth.cancel();
+        synth.speak(utter);
+      } catch {
+        // Android WebView may not expose a configured system speech engine.
+      }
+    };
     try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'id-ID';
-      utter.rate = 0.98;
-      utter.pitch = 1.05;
-      utter.volume = Math.max(0.2, Math.min(1, this.sfxVolume));
-      const voices = window.speechSynthesis.getVoices();
-      const idVoice = voices.find((vo) => vo.lang.toLowerCase().startsWith('id'));
-      if (idVoice) utter.voice = idVoice;
-      window.speechSynthesis.speak(utter);
+      if (synth.getVoices().length > 0) speak();
+      else {
+        const onVoicesChanged = () => {
+          synth.removeEventListener('voiceschanged', onVoicesChanged);
+          speak();
+        };
+        synth.addEventListener('voiceschanged', onVoicesChanged);
+        window.setTimeout(() => {
+          synth.removeEventListener('voiceschanged', onVoicesChanged);
+          if (!synth.speaking && !synth.pending) speak();
+        }, 1200);
+      }
     } catch {
-      // Safe fallback when speech synthesis is unavailable
+      // Keep gameplay running if speech synthesis is unavailable.
     }
   }
 
