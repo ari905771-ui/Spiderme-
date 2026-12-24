@@ -101,6 +101,22 @@ export function OpenWorldView({
   const [teleportOpen, setTeleportOpen] = useState(false);
   const [mapPin, setMapPin] = useState<{ left: number; top: number } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [gameVoiceEnabled, setGameVoiceEnabled] = useState(true);
+  const lastSpokenTextRef = useRef('');
+  const speakGameText = (text: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) return;
+    const cleanText = text.replace(/\s+/g, ' ').trim();
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.lang = 'id-ID';
+    utterance.rate = 0.94;
+    utterance.pitch = 0.82;
+    const voices = window.speechSynthesis.getVoices();
+    const indonesianVoices = voices.filter((voice) => voice.lang.toLowerCase().startsWith('id'));
+    const maleVoice = indonesianVoices.find((voice) => /male|andika|dimas|budi|indra|ardi|raka/i.test(voice.name));
+    utterance.voice = maleVoice || indonesianVoices[0] || voices.find((voice) => voice.lang.toLowerCase().startsWith('id')) || null;
+    window.speechSynthesis.speak(utterance);
+  };
 
   const [hud, setHud] = useState<OpenWorldHudSnapshot>({
     vehicle: 'foot',
@@ -211,6 +227,16 @@ export function OpenWorldView({
     }
   }, [worldPeers, networkMode]);
 
+  // Read mission/story/cutscene text aloud in Indonesian when it changes.
+  useEffect(() => {
+    if (!gameVoiceEnabled) return;
+    const activeText = hud.storyDialog?.text || hud.cutsceneCaption || (hud.isEndingMovie ? hud.endingMovieCaption : '') || `${hud.missionTitle}. ${hud.missionHint}`;
+    const normalized = activeText.trim();
+    if (!normalized || normalized === lastSpokenTextRef.current) return;
+    lastSpokenTextRef.current = normalized;
+    speakGameText(normalized);
+  }, [gameVoiceEnabled, hud.storyDialog?.text, hud.cutsceneCaption, hud.isEndingMovie, hud.endingMovieCaption, hud.missionTitle, hud.missionHint]);
+
   useEffect(() => {
     if (engineRef.current) {
       engineRef.current.applyGraphicsSettings(save.settings);
@@ -302,6 +328,26 @@ export function OpenWorldView({
   return (
     <div className="relative h-full w-full overflow-hidden bg-sky-900 select-none">
       <div ref={containerRef} className="h-full w-full touch-none" />
+      <button
+        type="button"
+        aria-label={gameVoiceEnabled ? 'Matikan dubbing game' : 'Nyalakan dubbing game'}
+        onClick={() => {
+          audioEngine.unlock();
+          const nextEnabled = !gameVoiceEnabled;
+          setGameVoiceEnabled(nextEnabled);
+          if (nextEnabled) {
+            const textToRead = hud.storyDialog?.text || hud.cutsceneCaption || (hud.isEndingMovie ? hud.endingMovieCaption : '') || `${hud.missionTitle}. ${hud.missionHint}`;
+            lastSpokenTextRef.current = textToRead;
+            speakGameText(textToRead);
+          } else if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        }}
+        className="pointer-events-auto absolute right-3 top-3 z-40 flex items-center gap-1.5 rounded-full border border-cyan-300/60 bg-slate-950/90 px-3 py-2 text-[10px] font-black text-cyan-100 shadow-xl backdrop-blur-sm active:scale-95"
+      >
+        <Volume2 className="h-4 w-4" />
+        {gameVoiceEnabled ? 'DUBBING ON' : 'DUBBING OFF'}
+      </button>
 
       {/* SMOOTH RED COMBAT FLASH VIGNETTE (Zero Strobe) */}
       <div
