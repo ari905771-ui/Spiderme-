@@ -108,7 +108,6 @@ export function OpenWorldView({
   const [stickPosition, setStickPosition] = useState({ x: 0, y: 0 });
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [gameVoiceEnabled, setGameVoiceEnabled] = useState(true);
-  const lastSpokenTextRef = useRef('');
 
 
   const [hud, setHud] = useState<OpenWorldHudSnapshot>({
