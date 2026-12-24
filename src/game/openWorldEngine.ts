@@ -506,6 +506,7 @@ export class OpenWorldCityEngine {
   private activeCharId: CharacterId;
   private customHeroRoot: THREE.Object3D | null = null;
   private customHeroMixer: THREE.AnimationMixer | null = null;
+  private customHeroClips: THREE.AnimationClip[] = [];
   private swordSlashMesh: THREE.Mesh | null = null;
   private swordSlashTimer = 0;
   private activeSkinId: string;
@@ -1178,6 +1179,7 @@ export class OpenWorldCityEngine {
       if (this.customHeroRoot) this.playerRoot.remove(this.customHeroRoot);
       this.customHeroMixer?.stopAllAction();
       this.customHeroMixer = null;
+      this.customHeroClips = gltf.animations;
       const model = gltf.scene;
       model.traverse((node) => {
         if (node instanceof THREE.Mesh) {
@@ -1233,6 +1235,7 @@ export class OpenWorldCityEngine {
     }
     this.customHeroMixer?.stopAllAction();
     this.customHeroMixer = null;
+    this.customHeroClips = [];
     this.charRig.root.visible = this.vehicle === 'foot' || this.vehicle === 'cross';
   }
 
@@ -1251,6 +1254,13 @@ export class OpenWorldCityEngine {
     this.skillAnimClip = 'SkillCast';
     this.danceTimer = 0;
     audioEngine.playHeroSkill(this.activeCharId);
+    if (this.customHeroMixer && this.customHeroClips.length > 0) {
+      const attackClip = this.customHeroClips.find((clip) => /attack|slash|sword|skill|melee/i.test(clip.name));
+      if (attackClip) {
+        this.customHeroMixer.stopAllAction();
+        this.customHeroMixer.clipAction(attackClip).reset().setLoop(THREE.LoopOnce, 1).fadeIn(0.08).play();
+      }
+    }
     if (this.swordSlashMesh) {
       this.playerRoot.remove(this.swordSlashMesh);
       this.swordSlashMesh.geometry.dispose();
