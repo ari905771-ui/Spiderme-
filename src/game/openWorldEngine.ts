@@ -665,17 +665,39 @@ export class OpenWorldCityEngine {
   private rafId = 0;
   private timerId = 0;
   private lastTs = 0;
+  private checkpointSaveTimer = 0;
+  private restoringCheckpoint = false;
 
   constructor(
     container: HTMLElement,
     save: PlayerSaveData,
     localPlayerId: string,
-    callbacks: OpenWorldCallbacks
+    callbacks: OpenWorldCallbacks,
+    restoreCheckpoint = false
   ) {
     this.container = container;
     this.save = save;
     this.localPlayerId = localPlayerId;
     this.callbacks = callbacks;
+    if (restoreCheckpoint) {
+      try {
+        const raw = localStorage.getItem('spiderme-world-checkpoint-v1');
+        const checkpoint = raw ? JSON.parse(raw) as { x?: number; y?: number; z?: number; yaw?: number; vehicle?: WorldVehicleKind } : null;
+        if (checkpoint && Number.isFinite(checkpoint.x) && Number.isFinite(checkpoint.z)) {
+          this.px = checkpoint.x as number;
+          this.py = Number.isFinite(checkpoint.y) ? checkpoint.y as number : 0;
+          this.pz = checkpoint.z as number;
+          this.yaw = Number.isFinite(checkpoint.yaw) ? checkpoint.yaw as number : Math.PI;
+          this.vehicle = checkpoint.vehicle === 'car' || checkpoint.vehicle === 'cross' || checkpoint.vehicle === 'plane' ? checkpoint.vehicle : 'foot';
+          this.cutscenePhase = 'done';
+          this.restoringCheckpoint = true;
+          this.activeCharId = save.selectedCharacterId;
+          this.activeSkinId = save.selectedSkinId;
+          this.isSpiderMode = save.selectedCharacterId === 'spider';
+          this.isVenomMode = save.selectedCharacterId === 'venom';
+        }
+      } catch { /* corrupted or unavailable local checkpoint: start story normally */ }
+    }
     // Start origin cutscene as Fictor so he visibly eats the burger & transforms into Spiderme
     this.activeCharId = 'fictor';
     this.activeSkinId = 'fictor_default';
@@ -889,12 +911,30 @@ export class OpenWorldCityEngine {
 
     this.applyGraphicsSettings(save.settings);
     this.recomputeHeroPowerFromUpgrade();
-    // Trigger opening Burger & Coca-Cola Spider Origin Cutscene!
-    this.emitCutsceneVoice('walk_buy', 'Jalan-jalan sore, laper banget nih! Beli Burger sama Coca-Cola ah!');
+    // New Game plays the origin cutscene; Continue restores the last local checkpoint.
+    if (!this.restoringCheckpoint) {
+      this.emitCutsceneVoice('walk_buy', 'Hari biasa yang damai. Sepulang sekolah, Fictor merasa lapar dan mampir membeli burger serta minuman.');
+    } else {
+      this.charRig = buildCharacterRig(this.activeCharId, this.activeSkinId);
+      this.playerRoot.remove(this.charRig.root);
+      this.playerRoot.add(this.charRig.root);
+      this.playerRoot.position.set(this.px, this.py, this.pz);
+      this.playerRoot.rotation.y = this.yaw;
+      if (this.vehicle !== 'foot') this.setVehicle(this.vehicle);
+    }
 
     this.emitHud();
     this.lastTs = performance.now();
     this.scheduleNextFrame();
+  }
+
+  private persistWorldCheckpoint() {
+    if (this.cutscenePhase !== 'done') return;
+    try {
+      localStorage.setItem('spiderme-world-checkpoint-v1', JSON.stringify({
+        x: this.px, y: this.py, z: this.pz, yaw: this.yaw, vehicle: this.vehicle, savedAt: Date.now(),
+      }));
+    } catch { /* local storage may be disabled or full */ }
   }
 
   public syncSaveData(nextSave: PlayerSaveData) {
@@ -5007,6 +5047,11 @@ export class OpenWorldCityEngine {
 
     // Apply local player transform
     this.playerRoot.position.set(this.px, this.py, this.pz);
+    this.checkpointSaveTimer += dt;
+    if (this.checkpointSaveTimer >= 5) {
+      this.checkpointSaveTimer = 0;
+      this.persistWorldCheckpoint();
+    }
     this.playerRoot.rotation.order = 'YXZ';
     this.playerRoot.rotation.y = this.yaw;
     this.playerRoot.rotation.x = this.pitch;
