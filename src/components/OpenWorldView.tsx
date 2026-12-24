@@ -168,6 +168,21 @@ export function OpenWorldView({
   const onEmoteRef = useRef(onBroadcastEmote);
   onEmoteRef.current = onBroadcastEmote;
 
+  // Analog stick: normalize the thumb position so diagonal movement is not faster.
+  const updateMobileStick = (event: React.PointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.34);
+    const dx = event.clientX - (rect.left + rect.width / 2);
+    const dy = event.clientY - (rect.top + rect.height / 2);
+    const length = Math.hypot(dx, dy);
+    const scale = length > radius ? radius / length : 1;
+    engineRef.current?.setVirtualInput({
+      moveX: Math.max(-1, Math.min(1, (dx * scale) / radius)),
+      moveZ: Math.max(-1, Math.min(1, (dy * scale) / radius)),
+    });
+  };
+  const resetMobileStick = () => engineRef.current?.setVirtualInput({ moveX: 0, moveZ: 0 });
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -967,49 +982,28 @@ export function OpenWorldView({
           {/* BOTTOM CONTROLS (Safe-area padded so notches/gesture bars never clip) */}
           <div className="hud-safe-bottom pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between sm:px-4">
             {hud.vehicle === 'foot' ? (
-              <div className="pointer-events-auto grid grid-cols-3 gap-1">
-                <div />
-                <button
-                  type="button"
-                  onPointerDown={() => engineRef.current?.setVirtualInput({ moveZ: -1 })}
-                  onPointerUp={() => engineRef.current?.setVirtualInput({ moveZ: 0 })}
-                  onPointerLeave={() => engineRef.current?.setVirtualInput({ moveZ: 0 })}
-                  onPointerCancel={() => engineRef.current?.setVirtualInput({ moveZ: 0 })}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 bg-slate-950/75 text-white active:bg-sky-500/40"
-                >
-                  <ArrowUp className="h-5 w-5" />
-                </button>
-                <div />
-                <button
-                  type="button"
-                  onPointerDown={() => engineRef.current?.setVirtualInput({ moveX: -1 })}
-                  onPointerUp={() => engineRef.current?.setVirtualInput({ moveX: 0 })}
-                  onPointerLeave={() => engineRef.current?.setVirtualInput({ moveX: 0 })}
-                  onPointerCancel={() => engineRef.current?.setVirtualInput({ moveX: 0 })}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 bg-slate-950/75 text-white active:bg-sky-500/40"
-                >
-                  <ArrowLeft className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  onPointerDown={() => engineRef.current?.setVirtualInput({ moveZ: 1 })}
-                  onPointerUp={() => engineRef.current?.setVirtualInput({ moveZ: 0 })}
-                  onPointerLeave={() => engineRef.current?.setVirtualInput({ moveZ: 0 })}
-                  onPointerCancel={() => engineRef.current?.setVirtualInput({ moveZ: 0 })}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 bg-slate-950/75 text-white active:bg-sky-500/40"
-                >
-                  <ArrowDown className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  onPointerDown={() => engineRef.current?.setVirtualInput({ moveX: 1 })}
-                  onPointerUp={() => engineRef.current?.setVirtualInput({ moveX: 0 })}
-                  onPointerLeave={() => engineRef.current?.setVirtualInput({ moveX: 0 })}
-                  onPointerCancel={() => engineRef.current?.setVirtualInput({ moveX: 0 })}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 bg-slate-950/75 text-white active:bg-sky-500/40"
-                >
-                  <ArrowRight className="h-5 w-5" />
-                </button>
+              <div
+                role="group"
+                aria-label="Kontrol analog gerak"
+                onPointerDown={(event) => {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  updateMobileStick(event);
+                }}
+                onPointerMove={(event) => {
+                  if (event.currentTarget.hasPointerCapture(event.pointerId)) updateMobileStick(event);
+                }}
+                onPointerUp={(event) => {
+                  if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+                  resetMobileStick();
+                }}
+                onPointerCancel={resetMobileStick}
+                onLostPointerCapture={resetMobileStick}
+                className="pointer-events-auto relative flex h-28 w-28 touch-none select-none items-center justify-center rounded-full border-2 border-white/30 bg-slate-950/55 shadow-[0_0_24px_rgba(14,165,233,0.22)] backdrop-blur-sm"
+              >
+                <span className="pointer-events-none absolute inset-3 rounded-full border border-white/15" />
+                <span className="pointer-events-none flex h-12 w-12 items-center justify-center rounded-full border border-sky-200/70 bg-sky-500/50 shadow-lg">
+                  <span className="text-[9px] font-black tracking-wider text-white">MOVE</span>
+                </span>
               </div>
             ) : (
               <div className="pointer-events-auto flex gap-2">
