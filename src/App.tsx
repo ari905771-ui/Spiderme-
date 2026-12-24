@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoadingScreen } from './components/LoadingScreen';
 import { MainMenu } from './components/MainMenu';
+import { OriginStoryScreen } from './components/OriginStoryScreen';
 import { OpenWorldView } from './components/OpenWorldView';
 import { SettingsModal } from './components/SettingsModal';
 import { auth } from './firebase';
@@ -25,6 +26,7 @@ import type {
 export function App() {
   const [loading, setLoading] = useState(false);
   const [mainMenu, setMainMenu] = useState(true);
+  const [showOriginStory, setShowOriginStory] = useState(false);
   const [restoreCheckpoint, setRestoreCheckpoint] = useState(false);
   const [save, setSave] = useState<PlayerSaveData>(() => loadLocalSave());
   const [networkMode, setNetworkMode] = useState<NetworkMode>(() => (navigator.onLine ? 'online' : 'offline'));
@@ -271,7 +273,7 @@ export function App() {
                 try { localStorage.removeItem('spiderme-world-checkpoint-v1'); } catch { /* storage unavailable */ }
                 setRestoreCheckpoint(false);
                 setMainMenu(false);
-                setLoading(true);
+                setShowOriginStory(true);
               }}
               onContinue={() => {
                 setRestoreCheckpoint(true);
@@ -280,6 +282,11 @@ export function App() {
               }}
               onSettings={() => setSettingsOpen(true)}
             />
+          ) : showOriginStory ? (
+            <OriginStoryScreen onComplete={() => {
+              setShowOriginStory(false);
+              setLoading(true);
+            }} />
           ) : loading ? (
             <LoadingScreen onReady={() => setLoading(false)} />
           ) : (
