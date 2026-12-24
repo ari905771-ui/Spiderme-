@@ -126,6 +126,17 @@ jobs:
           APK_SRC="$(find android/app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
           test -n "$APK_SRC"
           test -s "$APK_SRC"
+          APK_ANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer -print -quit)"
+          if [ -z "$APK_ANALYZER" ]; then
+            echo "apkanalyzer tidak ditemukan; tidak dapat memverifikasi applicationId."
+            exit 1
+          fi
+          APK_APP_ID="$("$APK_ANALYZER" manifest application-id "$APK_SRC")"
+          if [ "$APK_APP_ID" != "com.sepiderme.city.com" ]; then
+            echo "Package APK salah: $APK_APP_ID"
+            exit 1
+          fi
+          echo "Package APK terverifikasi: $APK_APP_ID"
           mkdir -p release-output
           cp "$APK_SRC" "release-output/Spiderme-Android-v${{ github.run_number }}.apk"
           sha256sum release-output/*.apk
