@@ -1392,19 +1392,27 @@ export function animateCharacterRig(rig: CharacterRig, clip: AnimationClipName, 
     lLx = 0.05;
     rLx = -0.05;
   } else if (clip === 'Run') {
-    const stride = Math.sin(timeSec * 14.5);
-    bY = Math.abs(Math.cos(timeSec * 14.5)) * 0.095;
-    bRx = 0.16;
-    bRy = stride * 0.08;
-    bRz = Math.cos(timeSec * 14.5) * 0.035;
-    hRx = -0.08;
-    hRy = -stride * 0.06;
-    lLx = stride * 0.96;
-    rLx = -stride * 0.96;
-    lAx = -stride * 0.88;
-    lAz = 0.14;
-    rAx = stride * 0.88;
-    rAz = -0.14;
+    // Playful exaggerated city-run: high knees, loose arms and a cheeky side-to-side wobble.
+    const stride = Math.sin(timeSec * 15.5);
+    const bounce = Math.abs(Math.cos(timeSec * 15.5));
+    const wobble = Math.sin(timeSec * 7.8);
+    bY = bounce * 0.13;
+    bRx = 0.22;
+    bRy = stride * 0.13;
+    bRz = wobble * 0.11;
+    hRx = -0.12 + bounce * 0.035;
+    hRy = -stride * 0.1;
+    hRz = -wobble * 0.08;
+    lLx = stride * 1.12;
+    rLx = -stride * 1.12;
+    lLz = 0.08 + Math.max(0, stride) * 0.08;
+    rLz = -0.08 - Math.max(0, -stride) * 0.08;
+    lAx = -stride * 1.12 - 0.12;
+    lAy = 0.08;
+    lAz = 0.24 + wobble * 0.08;
+    rAx = stride * 1.12 - 0.12;
+    rAy = -0.08;
+    rAz = -0.24 - wobble * 0.08;
   } else if (clip === 'Jump') {
     bRx = -0.14;
     lLx = 0.56;
