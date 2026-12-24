@@ -3598,8 +3598,8 @@ export class OpenWorldCityEngine {
   }
 
   private updateDayNightClock(dt: number) {
-    // Fast real-time cycle: ~60 seconds = full 24h Pagi -> Siang -> Sore -> Malam!
-    this.gameTimeMinutes = (this.gameTimeMinutes + dt * 24) % 1440;
+    // Slower, readable day-night cycle: one full in-game day takes about 16 real minutes.
+    this.gameTimeMinutes = (this.gameTimeMinutes + dt * 1.5) % 1440;
     const hour = this.gameTimeMinutes / 60;
     const dayAngle = ((hour - 6) / 24) * Math.PI * 2;
     const sunElev = Math.sin(dayAngle);
