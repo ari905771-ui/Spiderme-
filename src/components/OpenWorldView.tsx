@@ -100,6 +100,7 @@ export function OpenWorldView({
   const [heroOpen, setHeroOpen] = useState(false);
   const [teleportOpen, setTeleportOpen] = useState(false);
   const [mapPin, setMapPin] = useState<{ left: number; top: number } | null>(null);
+  const [stickPosition, setStickPosition] = useState({ x: 0, y: 0 });
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [gameVoiceEnabled, setGameVoiceEnabled] = useState(true);
   const lastSpokenTextRef = useRef('');
@@ -193,12 +194,15 @@ export function OpenWorldView({
     const dy = event.clientY - (rect.top + rect.height / 2);
     const length = Math.hypot(dx, dy);
     const scale = length > radius ? radius / length : 1;
-    engineRef.current?.setVirtualInput({
-      moveX: Math.max(-1, Math.min(1, (dx * scale) / radius)),
-      moveZ: Math.max(-1, Math.min(1, (dy * scale) / radius)),
-    });
+    const x = Math.max(-1, Math.min(1, (dx * scale) / radius));
+    const y = Math.max(-1, Math.min(1, (dy * scale) / radius));
+    setStickPosition({ x, y });
+    engineRef.current?.setVirtualInput({ moveX: x, moveZ: y });
   };
-  const resetMobileStick = () => engineRef.current?.setVirtualInput({ moveX: 0, moveZ: 0 });
+  const resetMobileStick = () => {
+    setStickPosition({ x: 0, y: 0 });
+    engineRef.current?.setVirtualInput({ moveX: 0, moveZ: 0 });
+  };
 
   useEffect(() => {
     const el = containerRef.current;
@@ -1067,9 +1071,11 @@ export function OpenWorldView({
                 className="pointer-events-auto relative flex h-28 w-28 touch-none select-none items-center justify-center rounded-full border-2 border-white/30 bg-slate-950/55 shadow-[0_0_24px_rgba(14,165,233,0.22)] backdrop-blur-sm"
               >
                 <span className="pointer-events-none absolute inset-3 rounded-full border border-white/15" />
-                <span className="pointer-events-none flex h-12 w-12 items-center justify-center rounded-full border border-sky-200/70 bg-sky-500/50 shadow-lg">
-                  <span className="text-[9px] font-black tracking-wider text-white">MOVE</span>
-                </span>
+                <span className="pointer-events-none absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border border-sky-200/70 bg-sky-500/25 shadow-lg" />
+                <span
+                  className="pointer-events-none absolute left-1/2 top-1/2 h-4 w-4 rounded-full border-2 border-white bg-white shadow-[0_0_14px_rgba(255,255,255,0.95)]"
+                  style={{ transform: `translate(calc(-50% + ${stickPosition.x * 34}px), calc(-50% + ${stickPosition.y * 34}px))` }}
+                />
               </div>
             ) : (
               <div className="pointer-events-auto flex gap-2">
@@ -1149,6 +1155,19 @@ export function OpenWorldView({
                 >
                   <ArrowUp className="h-4 w-4 text-sky-300" />
                   <span className="text-[9px] font-extrabold uppercase">Lompat</span>
+                </button>
+
+                <button
+                  type="button"
+                  onPointerDown={() => engineRef.current?.setVirtualInput({ sprint: 1 })}
+                  onPointerUp={() => engineRef.current?.setVirtualInput({ sprint: 0 })}
+                  onPointerLeave={() => engineRef.current?.setVirtualInput({ sprint: 0 })}
+                  onPointerCancel={() => engineRef.current?.setVirtualInput({ sprint: 0 })}
+                  className="flex h-11 w-11 flex-col items-center justify-center rounded-2xl border border-emerald-400/65 bg-emerald-500/25 text-white active:scale-95 sm:h-12 sm:w-13"
+                  aria-label="Tahan untuk berlari cepat"
+                >
+                  <Zap className="h-4 w-4 text-emerald-300" />
+                  <span className="text-[9px] font-black uppercase">Lari</span>
                 </button>
 
                 {/* ROW 2: Hero Signature SKIL (2 cols) + Pukul + Jaring */}

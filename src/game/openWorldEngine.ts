@@ -651,7 +651,7 @@ export class OpenWorldCityEngine {
 
   // Inputs
   private keys = new Set<string>();
-  private virtualInput = { moveX: 0, moveZ: 0, throttle: 0, steer: 0, pitchCmd: 0 };
+  private virtualInput = { moveX: 0, moveZ: 0, throttle: 0, steer: 0, pitchCmd: 0, sprint: 0 };
 
   // Loop
   private disposed = false;
@@ -4452,6 +4452,8 @@ export class OpenWorldCityEngine {
     let moveX = this.virtualInput.moveX;
     let moveZ = this.virtualInput.moveZ;
     let pitchCmd = this.virtualInput.pitchCmd;
+    let sprint = this.virtualInput.sprint;
+    if (this.keys.has('shift')) sprint = 1;
 
     if (this.keys.has('w') || this.keys.has('arrowup')) {
       gas += 1;
@@ -4623,7 +4625,7 @@ export class OpenWorldCityEngine {
         if (mag > 0.12) {
           this.danceTimer = 0;
           const baseFoot = this.isVenomMode ? 15.8 : this.isSpiderMode ? 14.8 : 12.2;
-          const speedFoot = baseFoot + (this.heroSpeedBuffTimer > 0 ? 4.8 : 0);
+          const speedFoot = (baseFoot + (this.heroSpeedBuffTimer > 0 ? 4.8 : 0)) * (sprint > 0 ? 1.55 : 1);
           const sin = Math.sin(this.cameraYawOffset);
           const cos = Math.cos(this.cameraYawOffset);
           const wx = (moveX * cos + moveZ * sin) / mag;
