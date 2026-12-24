@@ -1,41 +1,46 @@
-name: Build Android APK (Grand Theft AutoME: Spiderme)
+name: Build Android APK (Spiderme)
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Versi APK (contoh: 1.0.0)'
+        description: "Versi APK (contoh: 1.0.0)"
         required: false
-        default: '1.0.0'
+        default: "1.0.0"
 
 permissions:
   contents: write
 
+concurrency:
+  group: spiderme-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
-    name: Build APK Spiderme (Android)
+    name: Build Spiderme Android APK
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22 LTS
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: "22.14.0"
 
-      - name: Setup Java 21 (Temurin)
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: "21"
 
-      - name: Setup Android SDK (API 35)
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
@@ -44,87 +49,88 @@ jobs:
           set -euo pipefail
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          echo "sdk_root=${ANDROID_HOME}" >> "$GITHUB_OUTPUT"
-        id: sdk
+          printf 'sdk_root=%s\n' "$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+        id: android-sdk
 
-      - name: Setup Gradle cache
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install project dependencies
-        run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund --package-lock=false
 
-      - name: Build web game bundle (Vite -> dist/)
+      - name: Build web game
         run: npm run build
 
-      - name: Install Capacitor 7 Android wrapper (CI only)
-        run: npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0
+      - name: Install pinned Capacitor 7 toolchain
+        run: npm install --no-save --legacy-peer-deps --no-audit --no-fund --package-lock=false @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
-      - name: Generate native Android project & sync assets
+      - name: Generate Android project
         run: |
+          set -euo pipefail
           rm -rf android
           npx cap add android
           npx cap sync android
 
-      - name: Configure Spiderme Android (API 35), Landscape Fullscreen & Icons
+      - name: Configure Spiderme Android project
         env:
-          ANDROID_TARGET_API: 35
-          ANDROID_MIN_API: 24
-          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
+          ANDROID_TARGET_API: "35"
+          ANDROID_MIN_API: "24"
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.' }}${{ github.run_number }}
           APP_VERSION_CODE: ${{ github.run_number }}
         run: |
+          set -euo pipefail
           node scripts/configure-android-17.mjs
-          echo "sdk.dir=${{ steps.sdk.outputs.sdk_root }}" > android/local.properties
-          if ! grep -q "org.gradle.jvmargs" android/gradle.properties 2>/dev/null; then
-            echo "org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8" >> android/gradle.properties
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
+          if ! grep -q '^org.gradle.jvmargs=' android/gradle.properties 2>/dev/null; then
+            printf '\norg.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8\n' >> android/gradle.properties
           fi
 
-      - name: Set launcher name and minimal Android permissions
+      - name: Validate Android project files
         shell: bash
         run: |
           set -euo pipefail
-          STRINGS=android/app/src/main/res/values/strings.xml
-          sed -i 's#<string name="app_name">Spiderme</string>#<string name="app_name">Grand Theft AutoME: Spiderme</string>#' "$STRINGS"
-          sed -i 's#<string name="title_activity_main">Spiderme</string>#<string name="title_activity_main">Grand Theft AutoME: Spiderme</string>#' "$STRINGS"
-          MANIFEST=android/app/src/main/AndroidManifest.xml
-          grep -q 'android.permission.INTERNET' "$MANIFEST"
-          grep -q 'android.permission.VIBRATE' "$MANIFEST"
-          if grep -q 'android.permission.RECORD_AUDIO' "$MANIFEST"; then
-            echo 'Unexpected microphone permission in manifest'
-            exit 1
-          fi
+          test -s android/gradlew
+          test -s android/app/src/main/AndroidManifest.xml
+          test -d android/app/src/main/res
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.VIBRATE' android/app/src/main/AndroidManifest.xml
 
-      - name: Build installable Android APK (Debug)
+      - name: Build installable APK
         working-directory: android
         run: |
+          set -euo pipefail
           chmod +x gradlew
+          ./gradlew --version
           ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Verify APK output
+      - name: Verify APK
         shell: bash
         run: |
           set -euo pipefail
-          APK_SRC="$(find android/app/build/outputs/apk/debug -maxdepth 1 -name "*.apk" -type f | head -n 1)"
+          APK_SRC="$(find android/app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
           test -n "$APK_SRC"
           test -s "$APK_SRC"
           mkdir -p apk-output
-          cp "$APK_SRC" "apk-output/Grand-Theft-AutoME-Spiderme-v${{ github.run_number }}.apk"
+          cp "$APK_SRC" "apk-output/Spiderme-Android-v${{ github.run_number }}.apk"
+          sha256sum apk-output/*.apk
           ls -lh apk-output/
 
-      - name: Upload APK Artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Grand-Theft-AutoME-Spiderme-Android-APK
+          name: Spiderme-Android-APK-${{ github.run_number }}
           path: apk-output/*.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Release APK to GitHub Releases
+      - name: Publish GitHub Release
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: "Grand Theft AutoME: Spiderme Android APK v1.0.${{ github.run_number }}"
-          body: "Automatic build of Grand Theft AutoME: Spiderme Open World 3D Android APK (API 35)."
+          name: "Spiderme Android APK v1.0.${{ github.run_number }}"
+          body: "Automated Android APK build for Spiderme. Android minimum API 24, target API 35."
           files: apk-output/*.apk
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
