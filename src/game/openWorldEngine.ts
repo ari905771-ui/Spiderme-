@@ -1243,7 +1243,8 @@ export class OpenWorldCityEngine {
     const ultimate = slot === 'ultimate';
     const colors: Record<string, string> = { '1': '#38BDF8', '2': '#A855F7', '3': '#F97316', ultimate: '#FACC15' };
     const color = colors[String(slot)];
-    const cooldown = ultimate ? 9 : 2.8 + slot * 0.45;
+    const skillIndex = typeof slot === 'number' ? slot : 4;
+    const cooldown = ultimate ? 9 : 2.8 + skillIndex * 0.45;
     this.skillMaxCooldown = cooldown;
     this.skillCooldown = cooldown;
     this.skillAnimTimer = ultimate ? 0.9 : 0.58;
@@ -4310,7 +4311,10 @@ export class OpenWorldCityEngine {
     if (this.skillCooldown > 0) this.skillCooldown = Math.max(0, this.skillCooldown - dt);
     if (this.skillAnimTimer > 0) this.skillAnimTimer = Math.max(0, this.skillAnimTimer - dt);
     if (this.customHeroMixer) this.customHeroMixer.update(dt);
-    if (this.customHeroRoot) this.customHeroRoot.visible = this.vehicle === 'foot' || this.vehicle === 'cross';
+    if (this.customHeroRoot) {
+      this.customHeroRoot.visible = this.vehicle === 'foot' || this.vehicle === 'cross';
+      this.charRig.root.visible = false;
+    }
     if (this.swordSlashTimer > 0 && this.swordSlashMesh) {
       this.swordSlashTimer = Math.max(0, this.swordSlashTimer - dt);
       const progress = 1 - this.swordSlashTimer / 0.82;
