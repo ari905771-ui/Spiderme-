@@ -1208,7 +1208,7 @@ export class OpenWorldCityEngine {
     this.yaw = Math.PI / 2;
     this.wifeX = -2.2;
     this.wifeZ = 64.5;
-    this.emitCutsceneVoice('walk_buy', 'Fictor Geng Arie jalan sore di depan Store bareng istrinya Sari, beli Burger & Cola!');
+    this.emitCutsceneVoice('walk_buy', 'Hari biasa penuh kedamaian. Sepulang sekolah, Fictor merasa lapar lalu mampir membeli burger dan minuman favoritnya.');
     this.emitHud();
   }
 
@@ -5266,6 +5266,7 @@ export class OpenWorldCityEngine {
   }
 
   public dispose() {
+    this.persistWorldCheckpoint();
     this.disposed = true;
     audioEngine.stopDubbing();
     audioEngine.stopMotocrossEngine();
