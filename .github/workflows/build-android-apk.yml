@@ -22,10 +22,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 24
+      - name: Setup Node.js 22 LTS
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22
+          cache: npm
 
       - name: Setup Java 21 (Temurin)
         uses: actions/setup-java@v4
@@ -33,51 +34,29 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Setup Android SDK (API 35 Stable)
-        id: sdk
+      - name: Setup Android SDK (API 35)
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
         shell: bash
         run: |
-          set +e
-          SYS_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDK_ROOT="$SYS_SDK"
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          echo "sdk_root=${ANDROID_HOME}" >> "$GITHUB_OUTPUT"
+        id: sdk
 
-          if [ ! -d "$SDK_ROOT/platforms/android-35" ] && { [ ! -d "$SDK_ROOT" ] || [ ! -w "$SDK_ROOT" ]; }; then
-            SDK_ROOT="$HOME/android-sdk"
-            mkdir -p "$SDK_ROOT"
-          fi
-
-          if [ ! -d "$SDK_ROOT/platforms/android-35" ]; then
-            SDKMANAGER="$(find "$SYS_SDK/cmdline-tools" "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1 || true)"
-            if [ -z "$SDKMANAGER" ]; then
-              SDKMANAGER="$(command -v sdkmanager || true)"
-            fi
-            if [ -z "$SDKMANAGER" ]; then
-              mkdir -p "$SDK_ROOT/cmdline-tools"
-              curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline-tools.zip
-              unzip -q -o /tmp/cmdline-tools.zip -d /tmp/cmdline-unzip
-              rm -rf "$SDK_ROOT/cmdline-tools/latest"
-              mv /tmp/cmdline-unzip/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
-              rm -f /tmp/cmdline-tools.zip /tmp/cmdline-unzip
-              SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-              chmod +x "$SDKMANAGER" 2>/dev/null || true
-            fi
-            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
-            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-35" "build-tools;35.0.0" || exit 1
-          fi
-
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "sdk_root=$SDK_ROOT" >> "$GITHUB_OUTPUT"
-          echo "api=35" >> "$GITHUB_OUTPUT"
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Install project dependencies
-        run: npm install --legacy-peer-deps
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Build web game bundle (Vite -> dist/)
         run: npm run build
 
       - name: Install Capacitor 7 Android wrapper (CI only)
-        run: npm install --no-save --legacy-peer-deps @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0
+        run: npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0
 
       - name: Generate native Android project & sync assets
         run: |
@@ -95,21 +74,22 @@ jobs:
           node scripts/configure-android-17.mjs
           echo "sdk.dir=${{ steps.sdk.outputs.sdk_root }}" > android/local.properties
           if ! grep -q "org.gradle.jvmargs" android/gradle.properties 2>/dev/null; then
-            echo "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8" >> android/gradle.properties
+            echo "org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8" >> android/gradle.properties
           fi
 
       - name: Set launcher name and minimal Android permissions
+        shell: bash
         run: |
+          set -euo pipefail
           STRINGS=android/app/src/main/res/values/strings.xml
           sed -i 's#<string name="app_name">Spiderme</string>#<string name="app_name">Grand Theft AutoME: Spiderme</string>#' "$STRINGS"
           sed -i 's#<string name="title_activity_main">Spiderme</string>#<string name="title_activity_main">Grand Theft AutoME: Spiderme</string>#' "$STRINGS"
           MANIFEST=android/app/src/main/AndroidManifest.xml
-          # Game audio playback and text-to-speech do not require RECORD_AUDIO.
-          # Use Android's system document picker for user-selected files; avoid broad storage permissions.
           grep -q 'android.permission.INTERNET' "$MANIFEST"
           grep -q 'android.permission.VIBRATE' "$MANIFEST"
           if grep -q 'android.permission.RECORD_AUDIO' "$MANIFEST"; then
-            echo 'Unexpected microphone permission in manifest'; exit 1
+            echo 'Unexpected microphone permission in manifest'
+            exit 1
           fi
 
       - name: Build installable Android APK (Debug)
@@ -118,14 +98,14 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Rename APK output
+      - name: Verify APK output
+        shell: bash
         run: |
+          set -euo pipefail
+          APK_SRC="$(find android/app/build/outputs/apk/debug -maxdepth 1 -name "*.apk" -type f | head -n 1)"
+          test -n "$APK_SRC"
+          test -s "$APK_SRC"
           mkdir -p apk-output
-          APK_SRC="$(find android/app/build/outputs/apk -name "*.apk" -type f | head -n 1)"
-          if [ -z "$APK_SRC" ] || [ ! -f "$APK_SRC" ]; then
-            echo "ERROR: APK output file not found!"
-            exit 1
-          fi
           cp "$APK_SRC" "apk-output/Grand-Theft-AutoME-Spiderme-v${{ github.run_number }}.apk"
           ls -lh apk-output/
 
@@ -134,6 +114,7 @@ jobs:
         with:
           name: Grand-Theft-AutoME-Spiderme-Android-APK
           path: apk-output/*.apk
+          if-no-files-found: error
           retention-days: 30
 
       - name: Release APK to GitHub Releases
@@ -141,8 +122,7 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: "Grand Theft AutoME: Spiderme Android APK v1.0.${{ github.run_number }}"
-          body: "Automatic build of Grand Theft AutoME: Spiderme Open World 3D Android APK (API 35, 29 Heroes, Slot Mahjong Naga, 4 Cities)."
+          body: "Automatic build of Grand Theft AutoME: Spiderme Open World 3D Android APK (API 35)."
           files: apk-output/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
