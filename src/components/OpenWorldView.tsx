@@ -35,6 +35,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { ArcadeHallModal } from './ArcadeHallModal';
+import { HeroWorkshopModal } from './HeroWorkshopModal';
+import type { CustomHeroAsset } from '../game/customHeroes';
 import { ClothingShopModal } from './ClothingShopModal';
 import { audioEngine } from '../game/audio';
 import {
@@ -98,6 +100,7 @@ export function OpenWorldView({
   const [arcadeOpen, setArcadeOpen] = useState(false);
   const [missionOpen, setMissionOpen] = useState(false);
   const [heroOpen, setHeroOpen] = useState(false);
+  const [addHeroOpen, setAddHeroOpen] = useState(false);
   const [teleportOpen, setTeleportOpen] = useState(false);
   const [mapPin, setMapPin] = useState<{ left: number; top: number } | null>(null);
   const [stickPosition, setStickPosition] = useState({ x: 0, y: 0 });
@@ -832,9 +835,12 @@ export function OpenWorldView({
                     {activeHeroDef.name} • Lv.{save.characterLevels[hud.activeCharId] || 1}/10 • DMG {hud.heroPower} (Maks 100)
                   </p>
                 </div>
-                <button type="button" onClick={() => setHeroOpen(false)} className="text-slate-400 hover:text-white">
-                  <X className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={() => setAddHeroOpen(true)} className="rounded-lg border border-sky-400/60 bg-sky-500/15 px-2 py-1 text-[9px] font-black text-sky-200">+ ADD HERO</button>
+                  <button type="button" onClick={() => setHeroOpen(false)} className="text-slate-400 hover:text-white">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
               {(() => {
                 const curLv = Math.max(1, Math.min(10, save.characterLevels[hud.activeCharId] || 1));
@@ -1247,6 +1253,16 @@ export function OpenWorldView({
                   <Crosshair className="h-4 w-4 text-white" />
                   <span className="text-[9px] font-black uppercase">Jaring</span>
                 </button>
+                <div className="col-span-4 grid grid-cols-4 gap-1.5">
+                  {([1, 2, 3] as const).map((skill) => (
+                    <button key={skill} type="button" disabled={hud.skillCooldown > 0} onPointerDown={() => engineRef.current?.triggerHeroCombatSkill(skill)} className="flex h-10 flex-col items-center justify-center rounded-xl border border-cyan-400/50 bg-slate-950/90 text-[10px] font-black text-cyan-100 shadow-lg active:scale-95 disabled:opacity-40">
+                      <span>SKILL {skill}</span><span className="text-[8px] font-semibold text-slate-400">SWORD</span>
+                    </button>
+                  ))}
+                  <button type="button" disabled={hud.skillCooldown > 0} onPointerDown={() => engineRef.current?.triggerHeroCombatSkill('ultimate')} className="flex h-10 flex-col items-center justify-center rounded-xl border border-amber-300/70 bg-gradient-to-br from-amber-500/30 to-red-600/30 text-[10px] font-black text-amber-100 shadow-lg active:scale-95 disabled:opacity-40">
+                    <span>ULTIMATE</span><span className="text-[8px] font-semibold text-amber-200/70">SPECIAL</span>
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="pointer-events-auto flex items-end gap-2">
@@ -1337,6 +1353,14 @@ export function OpenWorldView({
           onUpdateSave={onUpdateSave}
           onArcadePlayed={() => engineRef.current?.notifyArcadePlayed()}
           onClose={() => setArcadeOpen(false)}
+        />
+      )}
+      {addHeroOpen && (
+        <HeroWorkshopModal
+          onClose={() => setAddHeroOpen(false)}
+          onEquip={(hero: CustomHeroAsset) => {
+            void engineRef.current?.loadCustomHeroModel(hero.model, hero.name);
+          }}
         />
       )}
     </div>

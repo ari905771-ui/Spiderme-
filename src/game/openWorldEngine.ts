@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { audioEngine } from './audio';
 import { HERO_FLIGHT_SKILLS, HERO_SKILLS } from './characters';
 import {
@@ -503,6 +504,12 @@ export class OpenWorldCityEngine {
   private playerRoot = new THREE.Group();
   private charRig: CharacterRig;
   private activeCharId: CharacterId;
+  private customHeroRoot: THREE.Object3D | null = null;
+  private customHeroMixer: THREE.AnimationMixer | null = null;
+  private customHeroClips: THREE.AnimationClip[] = [];
+  private customHeroIdleClip: THREE.AnimationClip | null = null;
+  private swordSlashMesh: THREE.Mesh | null = null;
+  private swordSlashTimer = 0;
   private activeSkinId: string;
   private carRig: SportsCarRig;
   private crossRig: MotocrossBikeRig;
@@ -1165,7 +1172,137 @@ export class OpenWorldCityEngine {
     this.emitHud();
   }
 
+  public async loadCustomHeroModel(modelBlob: Blob, heroName: string) {
+    const objectUrl = URL.createObjectURL(modelBlob);
+    try {
+      const gltf = await new GLTFLoader().loadAsync(objectUrl);
+      if (this.disposed) return;
+      if (this.customHeroRoot) this.playerRoot.remove(this.customHeroRoot);
+      this.customHeroMixer?.stopAllAction();
+      this.customHeroMixer = null;
+      this.customHeroClips = gltf.animations;
+      this.customHeroIdleClip = gltf.animations.find((clip) => /idle|stand|breath/i.test(clip.name)) || gltf.animations[0] || null;
+      const model = gltf.scene;
+      model.traverse((node) => {
+        if (node instanceof THREE.Mesh) {
+          node.castShadow = true;
+          node.receiveShadow = true;
+          if (node.material) {
+            const materials = Array.isArray(node.material) ? node.material : [node.material];
+            materials.forEach((material) => { material.side = THREE.DoubleSide; });
+          }
+        }
+      });
+      const bounds = new THREE.Box3().setFromObject(model);
+      const size = bounds.getSize(new THREE.Vector3());
+      const height = Math.max(0.01, size.y);
+      const scale = 2.25 / height;
+      model.scale.setScalar(scale);
+      const scaledBounds = new THREE.Box3().setFromObject(model);
+      const center = scaledBounds.getCenter(new THREE.Vector3());
+      model.position.x -= center.x;
+      model.position.z -= center.z;
+      model.position.y -= scaledBounds.min.y;
+      model.name = `CustomHero:${heroName}`;
+      this.playerRoot.add(model);
+      this.customHeroRoot = model;
+      this.charRig.root.visible = false;
+      if (gltf.animations.length > 0) {
+        this.customHeroMixer = new THREE.AnimationMixer(model);
+        const idle = this.customHeroIdleClip || gltf.animations[0];
+        const action = this.customHeroMixer.clipAction(idle);
+        action.reset().fadeIn(0.2).play();
+        this.customHeroMixer.addEventListener('finished', () => {
+          if (!this.customHeroMixer || !this.customHeroIdleClip) return;
+          this.customHeroMixer.stopAllAction();
+          this.customHeroMixer.clipAction(this.customHeroIdleClip).reset().fadeIn(0.16).play();
+        });
+      }
+      this.callbacks.onEventToast?.(`Hero ${heroName} berhasil dimuat!`);
+      this.emitHud();
+    } catch (error) {
+      this.callbacks.onEventToast?.('Model gagal dimuat. Pastikan file GLB valid dan rig humanoid.');
+      return;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  public clearCustomHeroModel() {
+    if (this.customHeroRoot) {
+      this.playerRoot.remove(this.customHeroRoot);
+      this.customHeroRoot.traverse((node) => {
+        if (node instanceof THREE.Mesh) {
+          node.geometry.dispose();
+          const materials = Array.isArray(node.material) ? node.material : [node.material];
+          materials.forEach((material) => material.dispose());
+        }
+      });
+      this.customHeroRoot = null;
+    }
+    this.customHeroMixer?.stopAllAction();
+    this.customHeroMixer = null;
+    this.customHeroClips = [];
+    this.customHeroIdleClip = null;
+    this.charRig.root.visible = this.vehicle === 'foot' || this.vehicle === 'cross';
+  }
+
+  public triggerHeroCombatSkill(slot: 1 | 2 | 3 | 'ultimate') {
+    if (this.cutscenePhase !== 'done' || this.endingMoviePhase === 'playing' || this.skillCooldown > 0) return;
+    if (this.vehicle !== 'foot') this.setVehicle('foot');
+    audioEngine.unlock();
+    const ultimate = slot === 'ultimate';
+    const colors: Record<string, string> = { '1': '#38BDF8', '2': '#A855F7', '3': '#F97316', ultimate: '#FACC15' };
+    const color = colors[String(slot)];
+    const skillIndex = typeof slot === 'number' ? slot : 4;
+    const cooldown = ultimate ? 9 : 2.8 + skillIndex * 0.45;
+    this.skillMaxCooldown = cooldown;
+    this.skillCooldown = cooldown;
+    this.skillAnimTimer = ultimate ? 0.9 : 0.58;
+    this.skillAnimClip = 'SkillCast';
+    this.danceTimer = 0;
+    audioEngine.playHeroSkill(this.activeCharId);
+    if (this.customHeroMixer && this.customHeroClips.length > 0) {
+      const attackClip = this.customHeroClips.find((clip) => /attack|slash|sword|skill|melee/i.test(clip.name));
+      if (attackClip) {
+        this.customHeroMixer.stopAllAction();
+        this.customHeroMixer.clipAction(attackClip).reset().setLoop(THREE.LoopOnce, 1).fadeIn(0.08).play();
+      }
+    }
+    if (this.swordSlashMesh) {
+      this.playerRoot.remove(this.swordSlashMesh);
+      this.swordSlashMesh.geometry.dispose();
+      const oldMaterial = this.swordSlashMesh.material;
+      if (Array.isArray(oldMaterial)) oldMaterial.forEach((material) => material.dispose());
+      else oldMaterial.dispose();
+    }
+    const slashMaterial = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
+    const slash = new THREE.Mesh(new THREE.TorusGeometry(1.25, ultimate ? 0.2 : 0.12, 8, 32, Math.PI * 1.28), slashMaterial);
+    slash.position.set(0, 1.25, 1.2);
+    slash.rotation.set(0.15, 0, -0.85);
+    slash.scale.setScalar(0.3);
+    this.playerRoot.add(slash);
+    this.swordSlashMesh = slash;
+    this.swordSlashTimer = ultimate ? 0.82 : 0.5;
+    const dirX = Math.sin(this.yaw);
+    const dirZ = Math.cos(this.yaw);
+    const reach = ultimate ? 7.5 : 2.8 + skillIndex * 1.25;
+    const radius = ultimate ? 8.5 : 2.8 + skillIndex * 1.2;
+    const damage = Math.round(this.heroPower * (ultimate ? 3.4 : 1.0 + skillIndex * 0.42));
+    const hitX = this.px + dirX * reach;
+    const hitZ = this.pz + dirZ * reach;
+    this.spawnHitRing(hitX, 1.15, hitZ, color);
+    this.applySkillAoE(hitX, hitZ, radius, damage, true, 'push');
+    if (ultimate) {
+      this.cameraShake = Math.max(this.cameraShake, 0.72);
+      this.combatRedFlash = Math.max(this.combatRedFlash, 0.72);
+    }
+    this.callbacks.onEventToast?.(ultimate ? `ULTIMATE! ${damage} DMG` : `SKILL ${slot}! ${damage} DMG`);
+    this.emitHud();
+  }
+
   public applyCharacterSkin(characterId: CharacterId, skinId: string) {
+    this.clearCustomHeroModel();
     this.activeCharId = characterId;
     this.activeSkinId = skinId;
     this.isSpiderMode = characterId === 'spider';
@@ -4191,6 +4328,26 @@ export class OpenWorldCityEngine {
     if (this.meleeAnimTimer > 0) this.meleeAnimTimer -= dt;
     if (this.skillCooldown > 0) this.skillCooldown = Math.max(0, this.skillCooldown - dt);
     if (this.skillAnimTimer > 0) this.skillAnimTimer = Math.max(0, this.skillAnimTimer - dt);
+    if (this.customHeroMixer) this.customHeroMixer.update(dt);
+    if (this.customHeroRoot) {
+      this.customHeroRoot.visible = this.vehicle === 'foot' || this.vehicle === 'cross';
+      this.charRig.root.visible = false;
+    }
+    if (this.swordSlashTimer > 0 && this.swordSlashMesh) {
+      this.swordSlashTimer = Math.max(0, this.swordSlashTimer - dt);
+      const progress = 1 - this.swordSlashTimer / 0.82;
+      const scale = 0.3 + progress * 1.25;
+      this.swordSlashMesh.scale.setScalar(scale);
+      this.swordSlashMesh.rotation.z -= dt * 5.5;
+      const material = this.swordSlashMesh.material as THREE.MeshBasicMaterial;
+      material.opacity = Math.max(0, this.swordSlashTimer / 0.82);
+      if (this.swordSlashTimer <= 0) {
+        this.playerRoot.remove(this.swordSlashMesh);
+        this.swordSlashMesh.geometry.dispose();
+        material.dispose();
+        this.swordSlashMesh = null;
+      }
+    }
     if (this.heroSpeedBuffTimer > 0) this.heroSpeedBuffTimer = Math.max(0, this.heroSpeedBuffTimer - dt);
     if (this.combatRedFlash > 0) this.combatRedFlash = Math.max(0, this.combatRedFlash - dt * 2.1);
     if (this.cameraShake > 0) this.cameraShake = Math.max(0, this.cameraShake - dt * 2.4);
