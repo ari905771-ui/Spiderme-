@@ -72,7 +72,7 @@ export function HeroWorkshopModal({ onClose, onEquip }: HeroWorkshopModalProps) 
           <input value={name} onChange={(event) => setName(event.target.value)} maxLength={32} placeholder="Contoh: Trafalgar Law" className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-sky-400" />
           <label className="block text-xs font-bold text-slate-300">MODEL 3D (.GLB)</label>
           <input id="spiderme-hero-glb" type="file" accept=".glb,model/gltf-binary" onChange={(event) => setFile(event.target.files?.[0] || null)} className="block w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-500 file:px-3 file:py-2 file:font-bold file:text-slate-950" />
-          <p className="text-[10px] leading-relaxed text-slate-400">Model sebaiknya sudah memiliki humanoid armature dan animasi. GLB lebih praktis karena tekstur tertanam.</p>
+          <p className="text-[10px] leading-relaxed text-slate-400">Model perlu humanoid armature. Jika GLB belum memiliki animasi, Spiderme akan membuat gerak idle dan animasi skill dasar otomatis dari tulang rig yang dikenali.</p>
           <button type="button" disabled={busy || !file || !name.trim()} onClick={() => void addHero()} className="flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-3 py-2 text-sm font-black text-slate-950 disabled:opacity-50"><Plus className="h-4 w-4" /> SIMPAN HERO</button>
         </div>
         {message && <p className="my-2 text-xs text-amber-200">{message}</p>}
