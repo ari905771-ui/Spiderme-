@@ -487,6 +487,68 @@ function buildPalmTreeMesh(): THREE.Group {
   return g;
 }
 
+
+function createProceduralCustomHeroClips(root: THREE.Object3D): THREE.AnimationClip[] {
+  const bones: THREE.Bone[] = [];
+  root.traverse((node) => {
+    if (node instanceof THREE.Bone) bones.push(node);
+  });
+  if (bones.length === 0) return [];
+
+  const findBone = (pattern: RegExp) => bones.find((bone) => pattern.test(bone.name));
+  const idleTimes = [0, 0.5, 1, 1.5, 2];
+  const actionTimes = [0, 0.12, 0.24, 0.36, 0.48];
+
+  const makeClip = (
+    name: string,
+    times: number[],
+    poses: Array<{ bone: RegExp; rotations: Array<[number, number, number]> }>
+  ) => {
+    const tracks: THREE.KeyframeTrack[] = [];
+    for (const pose of poses) {
+      const bone = findBone(pose.bone);
+      if (!bone) continue;
+      const base = bone.quaternion.clone();
+      const values = pose.rotations.flatMap(([x, y, z]) => {
+        const delta = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+        const q = base.clone().multiply(delta);
+        return [q.x, q.y, q.z, q.w];
+      });
+      tracks.push(new THREE.QuaternionKeyframeTrack(`${bone.name}.quaternion`, times, values));
+    }
+    return new THREE.AnimationClip(name, -1, tracks);
+  };
+
+  const neutral: [number, number, number] = [0, 0, 0];
+  return [
+    makeClip('CustomHero_Idle_Procedural', idleTimes, [
+      { bone: /spine2|spine1|chest/i, rotations: [[0, -0.018, 0], neutral, [0, 0.018, 0], neutral, [0, -0.018, 0]] },
+      { bone: /^head/i, rotations: [[-0.012, 0, 0], neutral, [0.012, 0, 0], neutral, [-0.012, 0, 0]] },
+      { bone: /upperarm\.l/i, rotations: [[0, 0, -0.025], neutral, [0, 0, 0.025], neutral, [0, 0, -0.025]] },
+      { bone: /upperarm\.r/i, rotations: [[0, 0, 0.025], neutral, [0, 0, -0.025], neutral, [0, 0, 0.025]] },
+    ]),
+    makeClip('Law_SwordSlash_Procedural', actionTimes, [
+      { bone: /spine2|spine1/i, rotations: [neutral, [0, -0.12, 0], [0, 0.2, 0], [0, 0.1, 0], neutral] },
+      { bone: /upperarm\.r|shoulder\.r/i, rotations: [neutral, [-0.25, 0, -0.35], [-0.8, 0.05, -0.55], [0.2, 0, 0.45], neutral] },
+      { bone: /lowerarm\.r/i, rotations: [neutral, [-0.2, 0, 0], [-0.9, 0, 0], [-0.25, 0, 0], neutral] },
+    ]),
+    makeClip('Law_ROOM_Procedural', actionTimes, [
+      { bone: /spine2|spine1/i, rotations: [neutral, [0, 0, 0], [-0.04, 0, 0], [0, 0, 0], neutral] },
+      { bone: /upperarm\.l|shoulder\.l/i, rotations: [neutral, [0, 0, 0.45], [0, 0, 0.95], [0, 0, 0.55], neutral] },
+      { bone: /upperarm\.r|shoulder\.r/i, rotations: [neutral, [0, 0, -0.45], [0, 0, -0.95], [0, 0, -0.55], neutral] },
+    ]),
+    makeClip('Law_Shambles_Procedural', actionTimes, [
+      { bone: /spine2|spine1/i, rotations: [neutral, [0, -0.22, 0], [0, 0.32, 0], [0, 0.12, 0], neutral] },
+      { bone: /upperarm\.r|shoulder\.r/i, rotations: [neutral, [-0.2, 0, -0.2], [-0.45, 0, 0.35], [0.15, 0, 0.2], neutral] },
+    ]),
+    makeClip('Law_GammaKnife_Procedural', actionTimes, [
+      { bone: /spine2|spine1/i, rotations: [neutral, [0.05, 0, 0], [-0.18, 0, 0], [-0.08, 0, 0], neutral] },
+      { bone: /upperarm\.r|shoulder\.r/i, rotations: [neutral, [-0.35, 0, -0.2], [-1.0, 0, 0.08], [-0.5, 0, 0.1], neutral] },
+      { bone: /lowerarm\.r/i, rotations: [neutral, [-0.25, 0, 0], [-0.55, 0, 0], [-0.2, 0, 0], neutral] },
+    ]),
+  ].filter((clip) => clip.tracks.length > 0);
+}
+
 export class OpenWorldCityEngine {
   private container: HTMLElement;
   private save: PlayerSaveData;
@@ -1228,9 +1290,9 @@ export class OpenWorldCityEngine {
       if (this.customHeroRoot) this.playerRoot.remove(this.customHeroRoot);
       this.customHeroMixer?.stopAllAction();
       this.customHeroMixer = null;
-      this.customHeroClips = gltf.animations;
-      this.customHeroIdleClip = gltf.animations.find((clip) => /idle|stand|breath/i.test(clip.name)) || gltf.animations[0] || null;
       const model = gltf.scene;
+      this.customHeroClips = gltf.animations.length > 0 ? gltf.animations : createProceduralCustomHeroClips(model);
+      this.customHeroIdleClip = this.customHeroClips.find((clip) => /idle|stand|breath/i.test(clip.name)) || this.customHeroClips[0] || null;
       model.traverse((node) => {
         if (node instanceof THREE.Mesh) {
           node.castShadow = true;
@@ -1255,7 +1317,7 @@ export class OpenWorldCityEngine {
       this.playerRoot.add(model);
       this.customHeroRoot = model;
       this.charRig.root.visible = false;
-      if (gltf.animations.length > 0) {
+      if (this.customHeroClips.length > 0) {
         this.customHeroMixer = new THREE.AnimationMixer(model);
         const idle = this.customHeroIdleClip || gltf.animations[0];
         const action = this.customHeroMixer.clipAction(idle);
@@ -1311,7 +1373,8 @@ export class OpenWorldCityEngine {
     this.danceTimer = 0;
     audioEngine.playHeroSkill(this.activeCharId);
     if (this.customHeroMixer && this.customHeroClips.length > 0) {
-      const attackClip = this.customHeroClips.find((clip) => /attack|slash|sword|skill|melee/i.test(clip.name));
+      const preferredClipPattern = slot === 1 ? /sword|slash/i : slot === 2 ? /room/i : slot === 3 ? /shambles|teleport/i : /gamma|ultimate/i;
+      const attackClip = this.customHeroClips.find((clip) => preferredClipPattern.test(clip.name)) || this.customHeroClips.find((clip) => /attack|slash|sword|skill|melee/i.test(clip.name));
       if (attackClip) {
         this.customHeroMixer.stopAllAction();
         this.customHeroMixer.clipAction(attackClip).reset().setLoop(THREE.LoopOnce, 1).fadeIn(0.08).play();
