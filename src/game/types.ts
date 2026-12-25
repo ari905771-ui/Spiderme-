@@ -27,7 +27,8 @@ export type CharacterId =
   | 'deadpool'
   | 'moonknight'
   | 'shangchi'
-  | 'silversurf';
+  | 'silversurf'
+  | 'law';
 
 export type AnimationClipName =
   | 'Idle'
