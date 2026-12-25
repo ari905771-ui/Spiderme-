@@ -701,7 +701,7 @@ export function OpenWorldView({
               {teleportOpen && (
                 <div className="pointer-events-auto absolute right-2 top-[4.5rem] z-40 w-56 rounded-2xl border border-sky-400/65 bg-slate-950/95 p-2.5 shadow-2xl">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-black text-sky-300">Pilih Teleport 4 Kota</span>
+                    <span className="text-xs font-black text-sky-300">Pilih Teleport 5 Kota</span>
                     <button type="button" onClick={() => setTeleportOpen(false)} className="text-slate-400 hover:text-white">
                       <X className="h-4 w-4" />
                     </button>
@@ -712,6 +712,7 @@ export function OpenWorldView({
                       { id: 'la' as const, label: 'Kota 2: Los Angeles Angel', desc: 'Skyscraper Center' },
                       { id: 'miami' as const, label: 'Kota 3: City Miami Beach', desc: 'Pantai & Runway' },
                       { id: 'spongebob' as const, label: 'Kota 4: Spongebob Bikini', desc: 'Dunia Bawah Laut' },
+                      { id: 'liberty' as const, label: 'Kota 5: Liberty City', desc: 'Downtown • Docks • Jalan Grid 3D' },
                     ].map((ct) => (
                       <button
                         key={ct.id}
@@ -726,19 +727,7 @@ export function OpenWorldView({
                         <span className="text-[9px] font-semibold text-slate-400">{ct.desc}</span>
                       </button>
                     ))}
-                    <button
-                      key="liberty-city-pending"
-                      type="button"
-                      onClick={() => {
-                        audioEngine.playButtonClick();
-                        setToastMsg('Liberty City GTA III: arsip aset sudah terdeteksi, tetapi map 3D belum dimuat. Perlu ekstraksi OBJ/MTL, konversi tekstur, dan collision sebelum bisa dimainkan.');
-                        window.setTimeout(() => setToastMsg(null), 4200);
-                      }}
-                      className="flex flex-col items-start rounded-xl border border-amber-400/50 bg-amber-950/40 px-2.5 py-1.5 text-left transition hover:border-amber-300 active:scale-95"
-                    >
-                      <span className="text-[11px] font-black text-amber-200">Kota 5: Liberty City (GTA III)</span>
-                      <span className="text-[9px] font-semibold text-amber-100/70">Arsip terdeteksi • menunggu integrasi map</span>
-                    </button>
+
                   </div>
                 </div>
               )}
