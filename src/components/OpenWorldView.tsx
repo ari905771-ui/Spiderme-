@@ -726,6 +726,19 @@ export function OpenWorldView({
                         <span className="text-[9px] font-semibold text-slate-400">{ct.desc}</span>
                       </button>
                     ))}
+                    <button
+                      key="liberty-city-pending"
+                      type="button"
+                      onClick={() => {
+                        audioEngine.playButtonClick();
+                        setToastMsg('Liberty City GTA III: arsip aset sudah terdeteksi, tetapi map 3D belum dimuat. Perlu ekstraksi OBJ/MTL, konversi tekstur, dan collision sebelum bisa dimainkan.');
+                        window.setTimeout(() => setToastMsg(null), 4200);
+                      }}
+                      className="flex flex-col items-start rounded-xl border border-amber-400/50 bg-amber-950/40 px-2.5 py-1.5 text-left transition hover:border-amber-300 active:scale-95"
+                    >
+                      <span className="text-[11px] font-black text-amber-200">Kota 5: Liberty City (GTA III)</span>
+                      <span className="text-[9px] font-semibold text-amber-100/70">Arsip terdeteksi • menunggu integrasi map</span>
+                    </button>
                   </div>
                 </div>
               )}
