@@ -799,6 +799,7 @@ export class OpenWorldCityEngine {
     this.scene.add(this.sunLight);
 
     this.buildGtaCityMap();
+    this.buildLibertyCityDistrict();
     this.spawnLivingCityActors();
 
     // Boss Master Naga Roblox in Arena Naga!
@@ -1115,7 +1116,7 @@ export class OpenWorldCityEngine {
     this.triggerEndingMovie();
   }
 
-  public teleportCity(cityName: 'grove' | 'la' | 'miami' | 'spongebob') {
+  public teleportCity(cityName: 'grove' | 'la' | 'miami' | 'spongebob' | 'liberty') {
     audioEngine.unlock();
     audioEngine.playPowerAura();
     this.isSkySwinging = false;
@@ -1152,6 +1153,13 @@ export class OpenWorldCityEngine {
       this.wifeX = -3;
       this.wifeZ = -278;
       this.callbacks.onEventToast?.('Teleport ke Kota 4: Spongebob Bikini Bottom Undersea!');
+    } else if (cityName === 'liberty') {
+      this.px = 440;
+      this.py = 0;
+      this.pz = -405;
+      this.wifeX = 436;
+      this.wifeZ = -410;
+      this.callbacks.onEventToast?.('Selamat datang di Liberty City! Distrik Downtown & Docks siap dijelajahi.');
     }
     this.yaw = Math.PI;
     this.emitHud();
@@ -3246,6 +3254,84 @@ export class OpenWorldCityEngine {
     }
   }
 
+
+  /**
+   * Original, lightweight Liberty City-inspired district.
+   * Kept separate from the GTA III archive until its source assets can be safely converted.
+   */
+  private buildLibertyCityDistrict() {
+    const cx = 440;
+    const cz = -360;
+    const ground = new THREE.Mesh(
+      new THREE.BoxGeometry(220, 1.2, 220),
+      new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.96 })
+    );
+    ground.position.set(cx, -0.72, cz);
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+
+    const asphalt = new THREE.MeshStandardMaterial({ color: '#202833', roughness: 0.94 });
+    const sidewalk = new THREE.MeshStandardMaterial({ color: '#94A3B8', roughness: 0.9 });
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(260, 260),
+      new THREE.MeshStandardMaterial({ color: '#075985', roughness: 0.35, metalness: 0.12 })
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.set(cx, -1.42, cz);
+    this.scene.add(water);
+
+    for (const offset of [-72, -24, 24, 72]) {
+      const avenue = new THREE.Mesh(new THREE.BoxGeometry(13, 0.12, 220), asphalt);
+      avenue.position.set(cx + offset, -0.04, cz);
+      avenue.receiveShadow = true;
+      this.scene.add(avenue);
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(220, 0.12, 13), asphalt);
+      cross.position.set(cx, -0.035, cz + offset);
+      cross.receiveShadow = true;
+      this.scene.add(cross);
+      for (const side of [-1, 1]) {
+        const curbA = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.18, 220), sidewalk);
+        curbA.position.set(cx + offset + side * 7.6, 0.02, cz);
+        this.scene.add(curbA);
+        const curbB = new THREE.Mesh(new THREE.BoxGeometry(220, 0.18, 1.4), sidewalk);
+        curbB.position.set(cx, 0.02, cz + offset + side * 7.6);
+        this.scene.add(curbB);
+      }
+    }
+
+    const facades = [
+      new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.82 }),
+      new THREE.MeshStandardMaterial({ color: '#78716C', roughness: 0.84 }),
+      new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.82 }),
+      new THREE.MeshStandardMaterial({ color: '#6B7280', roughness: 0.82 }),
+      new THREE.MeshStandardMaterial({ color: '#57534E', roughness: 0.84 }),
+    ];
+    const roofColors = ['#334155', '#292524', '#1E293B'];
+    let buildingIndex = 0;
+    for (const bx of [-92, -48, 0, 48, 92]) {
+      for (const bz of [-92, -48, 0, 48, 92]) {
+        if (Math.abs(bx) < 8 || Math.abs(bz) < 8) continue;
+        const w = 18 + (buildingIndex % 3) * 3;
+        const d = 18 + ((buildingIndex + 1) % 3) * 3;
+        const h = 22 + ((buildingIndex * 17) % 7) * 8;
+        this.addBuilding(cx + bx, cz + bz, w, h, d, facades[buildingIndex % facades.length], roofColors[buildingIndex % roofColors.length], buildingIndex % 4 === 0);
+        buildingIndex += 1;
+      }
+    }
+
+    this.addBuilding(cx - 98, cz + 98, 25, 13, 24, facades[2], '#1E293B');
+    const sign = createBillboardTex('LIBERTY CITY', 'DOWNTOWN • DOCKS', '#111827', '#F59E0B');
+    this.textures.push(sign);
+    this.addLandmarkSign(cx, 13, cz - 105, sign);
+
+    this.colliders.push(
+      { minX: cx - 112, maxX: cx + 112, minZ: cz - 112, maxZ: cz - 106, height: 18 },
+      { minX: cx - 112, maxX: cx + 112, minZ: cz + 106, maxZ: cz + 112, height: 18 },
+      { minX: cx - 112, maxX: cx - 106, minZ: cz - 106, maxZ: cz + 106, height: 18 },
+      { minX: cx + 106, maxX: cx + 112, minZ: cz - 106, maxZ: cz + 106, height: 18 }
+    );
+  }
+
   private spawnLivingCityActors() {
     // 18 Walking Blocky NPC Pedestrians (orang jalan!)
     const shirts = ['#EF4444', '#3B82F6', '#10B981', '#F59E0B', '#EC4899', '#8B5CF6', '#F8FAFC', '#06B6D4'];
@@ -3441,6 +3527,7 @@ export class OpenWorldCityEngine {
   }
 
   private getDistrictName(x: number, z: number): string {
+    if (x > 325 && x < 555 && z > -475 && z < -245) return 'Liberty City • Downtown & Docks';
     if (Math.hypot(x - LANDMARKS.arena.x, z - LANDMARKS.arena.z) < 28) return 'Arena Naga Roblox';
     if (Math.hypot(x - LANDMARKS.shop.x, z - LANDMARKS.shop.z) < 12) return 'Toko Baju & Skin';
     if (Math.hypot(x - LANDMARKS.dojo.x, z - LANDMARKS.dojo.z) < 12) return 'Dojo Latihan Hero';
