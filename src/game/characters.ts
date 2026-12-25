@@ -11,6 +11,19 @@ import type {
 
 export const CHARACTERS: CharacterDef[] = [
   {
+    id: 'law',
+    name: 'Trafalgar Law',
+    role: 'Dokter Bajak Laut & Ahli Ope Ope no Mi',
+    tagline: 'Gunakan ROOM, Shambles, Kikoku Slash, dan Gamma Knife untuk menguasai arena.',
+    price: 0,
+    modelFile: 'trafalgar_law_one_piece.glb',
+    baseStats: { speed: 94, jump: 91, magnet: 90, luck: 96 },
+    primaryHex: '#172554',
+    secondaryHex: '#F8FAFC',
+    accentHex: '#38BDF8',
+  },
+
+  {
     id: 'spider',
     name: 'Spiderme',
     role: 'Pahlawan Utama Kota',
@@ -371,6 +384,14 @@ export interface HeroSkillMeta {
 }
 
 export const HERO_SKILLS: Record<CharacterId, HeroSkillMeta> = {
+  law: {
+    name: 'ROOM: Gamma Knife',
+    shortLabel: 'ROOM',
+    description: 'Aktifkan ruang operasi, berpindah posisi dengan Shambles, lalu hantam target dengan Gamma Knife.',
+    cooldownSec: 5.0,
+    colorHex: '#38BDF8',
+  },
+
   spider: {
     name: 'Jaring Ledak Metro',
     shortLabel: 'Jaring X',
@@ -604,6 +625,17 @@ export interface HeroFlightMeta {
 }
 
 export const HERO_FLIGHT_SKILLS: Record<CharacterId, HeroFlightMeta> = {
+  law: {
+    name: 'Shambles',
+    shortLabel: 'Shambles',
+    description: 'Berpindah cepat di dalam ROOM untuk melesat melewati rintangan.',
+    colorHex: '#38BDF8',
+    durationSec: 1.45,
+    horizSpeed: 29,
+    launchVy: 12.8,
+    style: 'mystic_levitate',
+  },
+
   spider: {
     name: 'Ayun Jaring Langit',
     shortLabel: 'Ayun Jaring',
@@ -897,6 +929,8 @@ export const HERO_FLIGHT_SKILLS: Record<CharacterId, HeroFlightMeta> = {
 };
 
 export const SKINS: SkinDef[] = [
+  { id: 'law_default', characterId: 'law', name: 'Trafalgar Law – Coat & Kikoku', price: 0, primaryHex: '#172554', secondaryHex: '#F8FAFC', accentHex: '#38BDF8', description: 'Mantel putih berbulu, topi berbintik, dan pedang Kikoku.' },
+
   {
     id: 'spider_default',
     characterId: 'spider',
